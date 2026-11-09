@@ -1,0 +1,38 @@
+Program (10 stmts)
+├── VarDecl: int const_a [with init] (line 2)
+│   └── IntLiteral: 10
+├── VarDecl: int const_b [with init] (line 3)
+│   └── IntLiteral: 20
+├── VarDecl: int folded [with init] (line 4)
+│   └── BinaryExpr ('+') -> int
+│       ├── Var: const_a -> int
+│       └── BinaryExpr ('*') -> int
+│           ├── Var: const_b -> int
+│           └── IntLiteral: 2
+├── VarDecl: int dead_x [with init] (line 6)
+│   └── IntLiteral: 999
+├── VarDecl: int dead_y [with init] (line 7)
+│   └── BinaryExpr ('*') -> int
+│       ├── Var: dead_x -> int
+│       └── IntLiteral: 2
+├── VarDecl: int loop_sum [with init] (line 9)
+│   └── IntLiteral: 0
+├── VarDecl: int idx [with init] (line 10)
+│   └── IntLiteral: 0
+├── WhileStmt (line 11)
+│   ├── BinaryExpr ('<') -> bool
+│   │   ├── Var: idx -> int
+│   │   └── IntLiteral: 5
+│   └── Block (2 stmts)
+│       ├── Assign: loop_sum = ... (line 12)
+│       │   └── BinaryExpr ('+') -> int
+│       │       ├── Var: loop_sum -> int
+│       │       └── Var: idx -> int
+│       └── Assign: idx = ... (line 13)
+│           └── BinaryExpr ('+') -> int
+│               ├── Var: idx -> int
+│               └── IntLiteral: 1
+├── PrintStmt (line 16)
+│   └── Var: folded -> int
+└── PrintStmt (line 17)
+    └── Var: loop_sum -> int

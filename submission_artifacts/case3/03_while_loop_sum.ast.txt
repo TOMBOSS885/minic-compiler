@@ -1,0 +1,24 @@
+Program (6 stmts)
+├── VarDecl: int n [with init] (line 2)
+│   └── IntLiteral: 10
+├── VarDecl: int sum [with init] (line 3)
+│   └── IntLiteral: 0
+├── VarDecl: int i [with init] (line 4)
+│   └── IntLiteral: 1
+├── WhileStmt (line 6)
+│   ├── BinaryExpr ('<=') -> bool
+│   │   ├── Var: i -> int
+│   │   └── Var: n -> int
+│   └── Block (2 stmts)
+│       ├── Assign: sum = ... (line 7)
+│       │   └── BinaryExpr ('+') -> int
+│       │       ├── Var: sum -> int
+│       │       └── Var: i -> int
+│       └── Assign: i = ... (line 8)
+│           └── BinaryExpr ('+') -> int
+│               ├── Var: i -> int
+│               └── IntLiteral: 1
+├── PrintStmt (line 11)
+│   └── Var: n -> int
+└── PrintStmt (line 12)
+    └── Var: sum -> int

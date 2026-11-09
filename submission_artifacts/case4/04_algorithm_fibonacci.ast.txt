@@ -1,0 +1,34 @@
+Program (8 stmts)
+├── VarDecl: int count [with init] (line 2)
+│   └── IntLiteral: 7
+├── VarDecl: int f0 [with init] (line 3)
+│   └── IntLiteral: 0
+├── VarDecl: int f1 [with init] (line 4)
+│   └── IntLiteral: 1
+├── VarDecl: int next [with init] (line 5)
+│   └── IntLiteral: 0
+├── VarDecl: int k [with init] (line 6)
+│   └── IntLiteral: 2
+├── PrintStmt (line 8)
+│   └── Var: f0 -> int
+├── PrintStmt (line 9)
+│   └── Var: f1 -> int
+└── WhileStmt (line 11)
+    ├── BinaryExpr ('<') -> bool
+    │   ├── Var: k -> int
+    │   └── Var: count -> int
+    └── Block (5 stmts)
+        ├── Assign: next = ... (line 12)
+        │   └── BinaryExpr ('+') -> int
+        │       ├── Var: f0 -> int
+        │       └── Var: f1 -> int
+        ├── PrintStmt (line 13)
+        │   └── Var: next -> int
+        ├── Assign: f0 = ... (line 14)
+        │   └── Var: f1 -> int
+        ├── Assign: f1 = ... (line 15)
+        │   └── Var: next -> int
+        └── Assign: k = ... (line 16)
+            └── BinaryExpr ('+') -> int
+                ├── Var: k -> int
+                └── IntLiteral: 1

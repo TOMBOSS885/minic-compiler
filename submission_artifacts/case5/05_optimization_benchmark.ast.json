@@ -1,0 +1,220 @@
+{
+  "node_type": "Program",
+  "location": "2:1",
+  "statements": [
+    {
+      "node_type": "VarDeclStmt",
+      "location": "2:1",
+      "var_type": "int",
+      "name": "const_a",
+      "init_expr": {
+        "node_type": "IntLiteralExpr",
+        "location": "2:15",
+        "inferred_type": "int",
+        "value": 10
+      }
+    },
+    {
+      "node_type": "VarDeclStmt",
+      "location": "3:1",
+      "var_type": "int",
+      "name": "const_b",
+      "init_expr": {
+        "node_type": "IntLiteralExpr",
+        "location": "3:15",
+        "inferred_type": "int",
+        "value": 20
+      }
+    },
+    {
+      "node_type": "VarDeclStmt",
+      "location": "4:1",
+      "var_type": "int",
+      "name": "folded",
+      "init_expr": {
+        "node_type": "BinaryExpr",
+        "location": "4:22",
+        "inferred_type": "int",
+        "op": "+",
+        "left": {
+          "node_type": "VarExpr",
+          "location": "4:14",
+          "inferred_type": "int",
+          "name": "const_a"
+        },
+        "right": {
+          "node_type": "BinaryExpr",
+          "location": "4:32",
+          "inferred_type": "int",
+          "op": "*",
+          "left": {
+            "node_type": "VarExpr",
+            "location": "4:24",
+            "inferred_type": "int",
+            "name": "const_b"
+          },
+          "right": {
+            "node_type": "IntLiteralExpr",
+            "location": "4:34",
+            "inferred_type": "int",
+            "value": 2
+          }
+        }
+      }
+    },
+    {
+      "node_type": "VarDeclStmt",
+      "location": "6:1",
+      "var_type": "int",
+      "name": "dead_x",
+      "init_expr": {
+        "node_type": "IntLiteralExpr",
+        "location": "6:14",
+        "inferred_type": "int",
+        "value": 999
+      }
+    },
+    {
+      "node_type": "VarDeclStmt",
+      "location": "7:1",
+      "var_type": "int",
+      "name": "dead_y",
+      "init_expr": {
+        "node_type": "BinaryExpr",
+        "location": "7:21",
+        "inferred_type": "int",
+        "op": "*",
+        "left": {
+          "node_type": "VarExpr",
+          "location": "7:14",
+          "inferred_type": "int",
+          "name": "dead_x"
+        },
+        "right": {
+          "node_type": "IntLiteralExpr",
+          "location": "7:23",
+          "inferred_type": "int",
+          "value": 2
+        }
+      }
+    },
+    {
+      "node_type": "VarDeclStmt",
+      "location": "9:1",
+      "var_type": "int",
+      "name": "loop_sum",
+      "init_expr": {
+        "node_type": "IntLiteralExpr",
+        "location": "9:16",
+        "inferred_type": "int",
+        "value": 0
+      }
+    },
+    {
+      "node_type": "VarDeclStmt",
+      "location": "10:1",
+      "var_type": "int",
+      "name": "idx",
+      "init_expr": {
+        "node_type": "IntLiteralExpr",
+        "location": "10:11",
+        "inferred_type": "int",
+        "value": 0
+      }
+    },
+    {
+      "node_type": "WhileStmt",
+      "location": "11:1",
+      "cond": {
+        "node_type": "BinaryExpr",
+        "location": "11:12",
+        "inferred_type": "bool",
+        "op": "<",
+        "left": {
+          "node_type": "VarExpr",
+          "location": "11:8",
+          "inferred_type": "int",
+          "name": "idx"
+        },
+        "right": {
+          "node_type": "IntLiteralExpr",
+          "location": "11:14",
+          "inferred_type": "int",
+          "value": 5
+        }
+      },
+      "body": {
+        "node_type": "BlockStmt",
+        "location": "11:17",
+        "statements": [
+          {
+            "node_type": "AssignStmt",
+            "location": "12:5",
+            "name": "loop_sum",
+            "expr": {
+              "node_type": "BinaryExpr",
+              "location": "12:25",
+              "inferred_type": "int",
+              "op": "+",
+              "left": {
+                "node_type": "VarExpr",
+                "location": "12:16",
+                "inferred_type": "int",
+                "name": "loop_sum"
+              },
+              "right": {
+                "node_type": "VarExpr",
+                "location": "12:27",
+                "inferred_type": "int",
+                "name": "idx"
+              }
+            }
+          },
+          {
+            "node_type": "AssignStmt",
+            "location": "13:5",
+            "name": "idx",
+            "expr": {
+              "node_type": "BinaryExpr",
+              "location": "13:15",
+              "inferred_type": "int",
+              "op": "+",
+              "left": {
+                "node_type": "VarExpr",
+                "location": "13:11",
+                "inferred_type": "int",
+                "name": "idx"
+              },
+              "right": {
+                "node_type": "IntLiteralExpr",
+                "location": "13:17",
+                "inferred_type": "int",
+                "value": 1
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "node_type": "PrintStmt",
+      "location": "16:1",
+      "expr": {
+        "node_type": "VarExpr",
+        "location": "16:7",
+        "inferred_type": "int",
+        "name": "folded"
+      }
+    },
+    {
+      "node_type": "PrintStmt",
+      "location": "17:1",
+      "expr": {
+        "node_type": "VarExpr",
+        "location": "17:7",
+        "inferred_type": "int",
+        "name": "loop_sum"
+      }
+    }
+  ]
+}

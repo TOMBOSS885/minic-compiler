@@ -1,0 +1,36 @@
+Program (8 stmts)
+├── VarDecl: int a [with init] (line 2)
+│   └── IntLiteral: 12
+├── VarDecl: int b [with init] (line 3)
+│   └── IntLiteral: 4
+├── VarDecl: int c [with init] (line 4)
+│   └── BinaryExpr ('-') -> int
+│       ├── BinaryExpr ('+') -> int
+│       │   ├── Var: a -> int
+│       │   └── BinaryExpr ('*') -> int
+│       │       ├── Var: b -> int
+│       │       └── IntLiteral: 2
+│       └── BinaryExpr ('/') -> int
+│           ├── IntLiteral: 8
+│           └── IntLiteral: 4
+├── VarDecl: bool flag1 [with init] (line 5)
+│   └── BinaryExpr ('&&') -> bool
+│       ├── BinaryExpr ('>') -> bool
+│       │   ├── Var: c -> int
+│       │   └── IntLiteral: 15
+│       └── BinaryExpr ('==') -> bool
+│           ├── Var: b -> int
+│           └── IntLiteral: 4
+├── VarDecl: bool flag2 [with init] (line 6)
+│   └── BinaryExpr ('||') -> bool
+│       ├── UnaryExpr ('!') -> bool
+│       │   └── Var: flag1 -> bool
+│       └── BinaryExpr ('<=') -> bool
+│           ├── Var: a -> int
+│           └── IntLiteral: 10
+├── PrintStmt (line 8)
+│   └── Var: c -> int
+├── PrintStmt (line 9)
+│   └── Var: flag1 -> bool
+└── PrintStmt (line 10)
+    └── Var: flag2 -> bool

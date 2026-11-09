@@ -1,0 +1,35 @@
+Program (5 stmts)
+├── VarDecl: int score [with init] (line 2)
+│   └── IntLiteral: 85
+├── VarDecl: int grade [with init] (line 3)
+│   └── IntLiteral: 0
+├── IfStmt [with else] (line 5)
+│   ├── BinaryExpr ('>=') -> bool
+│   │   ├── Var: score -> int
+│   │   └── IntLiteral: 90
+│   ├── Block (1 stmts)
+│   │   └── Assign: grade = ... (line 6)
+│   │       └── IntLiteral: 1
+│   └── Block (1 stmts)
+│       └── IfStmt [with else] (line 8)
+│           ├── BinaryExpr ('>=') -> bool
+│           │   ├── Var: score -> int
+│           │   └── IntLiteral: 80
+│           ├── Block (1 stmts)
+│           │   └── Assign: grade = ... (line 9)
+│           │       └── IntLiteral: 2
+│           └── Block (1 stmts)
+│               └── IfStmt [with else] (line 11)
+│                   ├── BinaryExpr ('>=') -> bool
+│                   │   ├── Var: score -> int
+│                   │   └── IntLiteral: 60
+│                   ├── Block (1 stmts)
+│                   │   └── Assign: grade = ... (line 12)
+│                   │       └── IntLiteral: 3
+│                   └── Block (1 stmts)
+│                       └── Assign: grade = ... (line 14)
+│                           └── IntLiteral: 4
+├── PrintStmt (line 19)
+│   └── Var: score -> int
+└── PrintStmt (line 20)
+    └── Var: grade -> int

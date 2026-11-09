@@ -1,0 +1,210 @@
+{
+  "node_type": "Program",
+  "location": "2:1",
+  "statements": [
+    {
+      "node_type": "VarDeclStmt",
+      "location": "2:1",
+      "var_type": "int",
+      "name": "a",
+      "init_expr": {
+        "node_type": "IntLiteralExpr",
+        "location": "2:9",
+        "inferred_type": "int",
+        "value": 12
+      }
+    },
+    {
+      "node_type": "VarDeclStmt",
+      "location": "3:1",
+      "var_type": "int",
+      "name": "b",
+      "init_expr": {
+        "node_type": "IntLiteralExpr",
+        "location": "3:9",
+        "inferred_type": "int",
+        "value": 4
+      }
+    },
+    {
+      "node_type": "VarDeclStmt",
+      "location": "4:1",
+      "var_type": "int",
+      "name": "c",
+      "init_expr": {
+        "node_type": "BinaryExpr",
+        "location": "4:19",
+        "inferred_type": "int",
+        "op": "-",
+        "left": {
+          "node_type": "BinaryExpr",
+          "location": "4:11",
+          "inferred_type": "int",
+          "op": "+",
+          "left": {
+            "node_type": "VarExpr",
+            "location": "4:9",
+            "inferred_type": "int",
+            "name": "a"
+          },
+          "right": {
+            "node_type": "BinaryExpr",
+            "location": "4:15",
+            "inferred_type": "int",
+            "op": "*",
+            "left": {
+              "node_type": "VarExpr",
+              "location": "4:13",
+              "inferred_type": "int",
+              "name": "b"
+            },
+            "right": {
+              "node_type": "IntLiteralExpr",
+              "location": "4:17",
+              "inferred_type": "int",
+              "value": 2
+            }
+          }
+        },
+        "right": {
+          "node_type": "BinaryExpr",
+          "location": "4:23",
+          "inferred_type": "int",
+          "op": "/",
+          "left": {
+            "node_type": "IntLiteralExpr",
+            "location": "4:21",
+            "inferred_type": "int",
+            "value": 8
+          },
+          "right": {
+            "node_type": "IntLiteralExpr",
+            "location": "4:25",
+            "inferred_type": "int",
+            "value": 4
+          }
+        }
+      }
+    },
+    {
+      "node_type": "VarDeclStmt",
+      "location": "5:1",
+      "var_type": "bool",
+      "name": "flag1",
+      "init_expr": {
+        "node_type": "BinaryExpr",
+        "location": "5:23",
+        "inferred_type": "bool",
+        "op": "&&",
+        "left": {
+          "node_type": "BinaryExpr",
+          "location": "5:17",
+          "inferred_type": "bool",
+          "op": ">",
+          "left": {
+            "node_type": "VarExpr",
+            "location": "5:15",
+            "inferred_type": "int",
+            "name": "c"
+          },
+          "right": {
+            "node_type": "IntLiteralExpr",
+            "location": "5:19",
+            "inferred_type": "int",
+            "value": 15
+          }
+        },
+        "right": {
+          "node_type": "BinaryExpr",
+          "location": "5:29",
+          "inferred_type": "bool",
+          "op": "==",
+          "left": {
+            "node_type": "VarExpr",
+            "location": "5:27",
+            "inferred_type": "int",
+            "name": "b"
+          },
+          "right": {
+            "node_type": "IntLiteralExpr",
+            "location": "5:32",
+            "inferred_type": "int",
+            "value": 4
+          }
+        }
+      }
+    },
+    {
+      "node_type": "VarDeclStmt",
+      "location": "6:1",
+      "var_type": "bool",
+      "name": "flag2",
+      "init_expr": {
+        "node_type": "BinaryExpr",
+        "location": "6:21",
+        "inferred_type": "bool",
+        "op": "||",
+        "left": {
+          "node_type": "UnaryExpr",
+          "location": "6:14",
+          "inferred_type": "bool",
+          "op": "!",
+          "operand": {
+            "node_type": "VarExpr",
+            "location": "6:15",
+            "inferred_type": "bool",
+            "name": "flag1"
+          }
+        },
+        "right": {
+          "node_type": "BinaryExpr",
+          "location": "6:27",
+          "inferred_type": "bool",
+          "op": "<=",
+          "left": {
+            "node_type": "VarExpr",
+            "location": "6:25",
+            "inferred_type": "int",
+            "name": "a"
+          },
+          "right": {
+            "node_type": "IntLiteralExpr",
+            "location": "6:30",
+            "inferred_type": "int",
+            "value": 10
+          }
+        }
+      }
+    },
+    {
+      "node_type": "PrintStmt",
+      "location": "8:1",
+      "expr": {
+        "node_type": "VarExpr",
+        "location": "8:7",
+        "inferred_type": "int",
+        "name": "c"
+      }
+    },
+    {
+      "node_type": "PrintStmt",
+      "location": "9:1",
+      "expr": {
+        "node_type": "VarExpr",
+        "location": "9:7",
+        "inferred_type": "bool",
+        "name": "flag1"
+      }
+    },
+    {
+      "node_type": "PrintStmt",
+      "location": "10:1",
+      "expr": {
+        "node_type": "VarExpr",
+        "location": "10:7",
+        "inferred_type": "bool",
+        "name": "flag2"
+      }
+    }
+  ]
+}

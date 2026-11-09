@@ -1,0 +1,196 @@
+{
+  "node_type": "Program",
+  "location": "2:1",
+  "statements": [
+    {
+      "node_type": "VarDeclStmt",
+      "location": "2:1",
+      "var_type": "int",
+      "name": "score",
+      "init_expr": {
+        "node_type": "IntLiteralExpr",
+        "location": "2:13",
+        "inferred_type": "int",
+        "value": 85
+      }
+    },
+    {
+      "node_type": "VarDeclStmt",
+      "location": "3:1",
+      "var_type": "int",
+      "name": "grade",
+      "init_expr": {
+        "node_type": "IntLiteralExpr",
+        "location": "3:13",
+        "inferred_type": "int",
+        "value": 0
+      }
+    },
+    {
+      "node_type": "IfStmt",
+      "location": "5:1",
+      "cond": {
+        "node_type": "BinaryExpr",
+        "location": "5:11",
+        "inferred_type": "bool",
+        "op": ">=",
+        "left": {
+          "node_type": "VarExpr",
+          "location": "5:5",
+          "inferred_type": "int",
+          "name": "score"
+        },
+        "right": {
+          "node_type": "IntLiteralExpr",
+          "location": "5:14",
+          "inferred_type": "int",
+          "value": 90
+        }
+      },
+      "then_branch": {
+        "node_type": "BlockStmt",
+        "location": "5:18",
+        "statements": [
+          {
+            "node_type": "AssignStmt",
+            "location": "6:5",
+            "name": "grade",
+            "expr": {
+              "node_type": "IntLiteralExpr",
+              "location": "6:13",
+              "inferred_type": "int",
+              "value": 1
+            }
+          }
+        ]
+      },
+      "else_branch": {
+        "node_type": "BlockStmt",
+        "location": "7:8",
+        "statements": [
+          {
+            "node_type": "IfStmt",
+            "location": "8:5",
+            "cond": {
+              "node_type": "BinaryExpr",
+              "location": "8:15",
+              "inferred_type": "bool",
+              "op": ">=",
+              "left": {
+                "node_type": "VarExpr",
+                "location": "8:9",
+                "inferred_type": "int",
+                "name": "score"
+              },
+              "right": {
+                "node_type": "IntLiteralExpr",
+                "location": "8:18",
+                "inferred_type": "int",
+                "value": 80
+              }
+            },
+            "then_branch": {
+              "node_type": "BlockStmt",
+              "location": "8:22",
+              "statements": [
+                {
+                  "node_type": "AssignStmt",
+                  "location": "9:9",
+                  "name": "grade",
+                  "expr": {
+                    "node_type": "IntLiteralExpr",
+                    "location": "9:17",
+                    "inferred_type": "int",
+                    "value": 2
+                  }
+                }
+              ]
+            },
+            "else_branch": {
+              "node_type": "BlockStmt",
+              "location": "10:12",
+              "statements": [
+                {
+                  "node_type": "IfStmt",
+                  "location": "11:9",
+                  "cond": {
+                    "node_type": "BinaryExpr",
+                    "location": "11:19",
+                    "inferred_type": "bool",
+                    "op": ">=",
+                    "left": {
+                      "node_type": "VarExpr",
+                      "location": "11:13",
+                      "inferred_type": "int",
+                      "name": "score"
+                    },
+                    "right": {
+                      "node_type": "IntLiteralExpr",
+                      "location": "11:22",
+                      "inferred_type": "int",
+                      "value": 60
+                    }
+                  },
+                  "then_branch": {
+                    "node_type": "BlockStmt",
+                    "location": "11:26",
+                    "statements": [
+                      {
+                        "node_type": "AssignStmt",
+                        "location": "12:13",
+                        "name": "grade",
+                        "expr": {
+                          "node_type": "IntLiteralExpr",
+                          "location": "12:21",
+                          "inferred_type": "int",
+                          "value": 3
+                        }
+                      }
+                    ]
+                  },
+                  "else_branch": {
+                    "node_type": "BlockStmt",
+                    "location": "13:16",
+                    "statements": [
+                      {
+                        "node_type": "AssignStmt",
+                        "location": "14:13",
+                        "name": "grade",
+                        "expr": {
+                          "node_type": "IntLiteralExpr",
+                          "location": "14:21",
+                          "inferred_type": "int",
+                          "value": 4
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "node_type": "PrintStmt",
+      "location": "19:1",
+      "expr": {
+        "node_type": "VarExpr",
+        "location": "19:7",
+        "inferred_type": "int",
+        "name": "score"
+      }
+    },
+    {
+      "node_type": "PrintStmt",
+      "location": "20:1",
+      "expr": {
+        "node_type": "VarExpr",
+        "location": "20:7",
+        "inferred_type": "int",
+        "name": "grade"
+      }
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+Scope    | Name         | Type     | Init   | Location  
+-------------------------------------------------------
+Scope 0  | const_a      | int      | True   | 2:1       
+Scope 0  | const_b      | int      | True   | 3:1       
+Scope 0  | folded       | int      | True   | 4:1       
+Scope 0  | dead_x       | int      | True   | 6:1       
+Scope 0  | dead_y       | int      | True   | 7:1       
+Scope 0  | loop_sum     | int      | True   | 9:1       
+Scope 0  | idx          | int      | True   | 10:1      

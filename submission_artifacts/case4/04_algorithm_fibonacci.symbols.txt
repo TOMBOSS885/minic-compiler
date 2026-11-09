@@ -1,0 +1,7 @@
+Scope    | Name         | Type     | Init   | Location  
+-------------------------------------------------------
+Scope 0  | count        | int      | True   | 2:1       
+Scope 0  | f0           | int      | True   | 3:1       
+Scope 0  | f1           | int      | True   | 4:1       
+Scope 0  | next         | int      | True   | 5:1       
+Scope 0  | k            | int      | True   | 6:1       
