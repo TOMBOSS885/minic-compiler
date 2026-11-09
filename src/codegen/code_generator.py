@@ -1,0 +1,73 @@
+"""
+Target Code Generator: translates TAC program into Target Machine Instructions.
+Supports optional register mapping provided by register allocators (e.g., Graph Coloring).
+"""
+
+from typing import Dict, Optional, Any
+from src.common.tac import TACInstruction, TACOp, TACProgram
+from src.codegen.target_instr import TargetInstruction, TargetProgram
+
+
+class CodeGenerator:
+    def __init__(self, reg_map: Optional[Dict[str, str]] = None):
+        """
+        :param reg_map: Optional map from variable/temp names to physical register names.
+        """
+        self.reg_map = reg_map or {}
+
+    def _resolve(self, var_or_const: Any) -> str:
+        s = str(var_or_const)
+        return self.reg_map.get(s, s)
+
+    def generate(self, tac_prog: TACProgram) -> TargetProgram:
+        prog = TargetProgram()
+
+        for tac in tac_prog.instructions:
+            if tac.op == TACOp.ASSIGN_CONST:
+                # LOADI dest, const
+                dest = self._resolve(tac.result)
+                prog.add(TargetInstruction("LOADI", dest, tac.arg1))
+
+            elif tac.op == TACOp.ASSIGN_VAR:
+                # MOV dest, src
+                dest = self._resolve(tac.result)
+                src = self._resolve(tac.arg1)
+                prog.add(TargetInstruction("MOV", dest, src))
+
+            elif tac.op == TACOp.BINARY:
+                dest = self._resolve(tac.result)
+                left = self._resolve(tac.arg1)
+                right = self._resolve(tac.arg2)
+                op_map = {
+                    "+": "ADD", "-": "SUB", "*": "MUL", "/": "DIV",
+                    "<": "CMP_LT", "<=": "CMP_LE", ">": "CMP_GT", ">=": "CMP_GE",
+                    "==": "CMP_EQ", "!=": "CMP_NE",
+                    "&&": "AND", "||": "OR"
+                }
+                mnemonic = op_map.get(tac.operator, "BINARY_OP")
+                prog.add(TargetInstruction(mnemonic, dest, left, right))
+
+            elif tac.op == TACOp.UNARY:
+                dest = self._resolve(tac.result)
+                operand = self._resolve(tac.arg1)
+                if tac.operator == "-":
+                    prog.add(TargetInstruction("NEG", dest, operand))
+                elif tac.operator == "!":
+                    prog.add(TargetInstruction("NOT", dest, operand))
+
+            elif tac.op == TACOp.CJMP:
+                cond = self._resolve(tac.result)
+                prog.add(TargetInstruction("CJMP", cond, tac.label_true, tac.label_false))
+
+            elif tac.op == TACOp.JMP:
+                prog.add(TargetInstruction("JMP", tac.arg1))
+
+            elif tac.op == TACOp.LABEL:
+                prog.add(TargetInstruction("LABEL", tac.arg1))
+
+            elif tac.op == TACOp.PRINT:
+                val = self._resolve(tac.arg1)
+                prog.add(TargetInstruction("PRINT", val))
+
+        prog.add(TargetInstruction("HALT"))
+        return prog

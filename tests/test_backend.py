@@ -1,0 +1,63 @@
+"""
+Unit and integration tests for MiniC CodeGen and Virtual Machine.
+"""
+
+import unittest
+from src.lexer.lexer import Lexer
+from src.parser.parser import Parser
+from src.semantic.analyzer import SemanticAnalyzer
+from src.ir.ir_generator import IRGenerator
+from src.codegen.code_generator import CodeGenerator
+from src.vm.virtual_machine import VirtualMachine
+
+
+class TestBackend(unittest.TestCase):
+    def _compile_and_run(self, source_code: str):
+        tokens = Lexer(source_code).tokenize()
+        ast = Parser(tokens, source_code).parse()
+        SemanticAnalyzer().analyze(ast)
+        tac = IRGenerator().generate(ast)
+        asm = CodeGenerator().generate(tac)
+        result = VirtualMachine().run(asm)
+        return result
+
+    def test_arithmetic_computation(self):
+        code = """
+        int a = 10;
+        int b = 20;
+        int c = a * 2 + b / 4;
+        """
+        res = self._compile_and_run(code)
+        # c = 10 * 2 + 20 / 4 = 20 + 5 = 25
+        self.assertEqual(res.registers.get("c"), 25)
+
+    def test_if_else_branching(self):
+        code = """
+        int x = 5;
+        int y = 0;
+        if (x > 3) {
+            y = 100;
+        } else {
+            y = 200;
+        }
+        """
+        res = self._compile_and_run(code)
+        self.assertEqual(res.registers.get("y"), 100)
+
+    def test_while_loop_summation(self):
+        code = """
+        int sum = 0;
+        int i = 1;
+        while (i <= 10) {
+            sum = sum + i;
+            i = i + 1;
+        }
+        print(sum);
+        """
+        res = self._compile_and_run(code)
+        self.assertEqual(res.registers.get("sum"), 55)
+        self.assertEqual(res.stdout.strip(), "55")
+
+
+if __name__ == "__main__":
+    unittest.main()
