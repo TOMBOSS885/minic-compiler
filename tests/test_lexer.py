@@ -1,0 +1,71 @@
+"""
+Unit tests for MiniC Lexer.
+"""
+
+import unittest
+from src.lexer.lexer import Lexer
+from src.common.token import TokenType
+from src.common.errors import LexicalError
+
+
+class TestLexer(unittest.TestCase):
+    def test_basic_tokens(self):
+        code = "int a = 123; bool flag = true;"
+        lexer = Lexer(code)
+        tokens = lexer.tokenize()
+
+        expected_types = [
+            TokenType.KEYWORD_INT,
+            TokenType.IDENTIFIER,
+            TokenType.ASSIGN,
+            TokenType.INT_CONST,
+            TokenType.SEMICOLON,
+            TokenType.KEYWORD_BOOL,
+            TokenType.IDENTIFIER,
+            TokenType.ASSIGN,
+            TokenType.BOOL_CONST,
+            TokenType.SEMICOLON,
+            TokenType.EOF,
+        ]
+        self.assertEqual([t.type for t in tokens], expected_types)
+        self.assertEqual(tokens[3].value, 123)
+        self.assertEqual(tokens[8].value, True)
+
+    def test_comments(self):
+        code = """
+        // this is a single comment
+        int x = 10; /* multi-line
+        comment */
+        while (x > 0) { x = x - 1; }
+        """
+        lexer = Lexer(code)
+        tokens = lexer.tokenize()
+        types = [t.type for t in tokens]
+        self.assertIn(TokenType.KEYWORD_WHILE, types)
+        self.assertIn(TokenType.GT, types)
+        self.assertIn(TokenType.MINUS, types)
+        self.assertEqual(tokens[-1].type, TokenType.EOF)
+
+    def test_operators(self):
+        code = "== != <= >= && || ! + - * /"
+        lexer = Lexer(code)
+        tokens = lexer.tokenize()
+        expected = [
+            TokenType.EQ, TokenType.NE, TokenType.LE, TokenType.GE,
+            TokenType.AND, TokenType.OR, TokenType.NOT,
+            TokenType.PLUS, TokenType.MINUS, TokenType.STAR, TokenType.SLASH,
+            TokenType.EOF
+        ]
+        self.assertEqual([t.type for t in tokens], expected)
+
+    def test_lexical_error(self):
+        code = "int a = 10 @ 5;"
+        lexer = Lexer(code)
+        with self.assertRaises(LexicalError) as ctx:
+            lexer.tokenize()
+        self.assertEqual(ctx.exception.location.line, 1)
+        self.assertEqual(ctx.exception.location.column, 12)
+
+
+if __name__ == "__main__":
+    unittest.main()
