@@ -1,7 +1,7 @@
 === Virtual Machine Execution Result ===
 Cycles Executed: 58
 Halted Normally: True
-Final Registers / Variables: {'t0': 40, 't1': 50, 'R3': 50, 'R0': 5, 'R2': 10, 'R1': 0}
+Final Registers / Variables: {'t0': 40, 't1': 50, 'R0': 50, 'R1': 0, 'R2': 10, 'R3': 5}
 Standard Output:
 50
 10

@@ -76,7 +76,8 @@ class ReachingDefinitionsAnalyzer:
             changed = False
             iterations += 1
 
-            for bb in self.cfg.blocks:
+            # Traverse blocks in Reverse Post-Order (RPO) for fastest convergence
+            for bb in self.cfg.get_rpo():
                 bid = bb.block_id
                 # IN[B] = Union_{P in pred(B)} OUT[P]
                 new_in: Set[int] = set()

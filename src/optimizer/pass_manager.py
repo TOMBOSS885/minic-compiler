@@ -9,6 +9,7 @@ from src.optimizer.cfg import ControlFlowGraph
 from src.optimizer.reaching_def import ReachingDefinitionsAnalyzer
 from src.optimizer.live_variable import LiveVariableAnalyzer
 from src.optimizer.reg_allocator import InterferenceGraph, GraphColoringAllocator
+from src.optimizer.peephole import PeepholeOptimizer
 
 
 class OptimizationReport:
@@ -35,8 +36,11 @@ class Optimizer:
     def optimize(self, tac_prog: TACProgram) -> Tuple[TACProgram, Dict[str, str], OptimizationReport]:
         raw_count = len(tac_prog.instructions)
 
+        # Pass 0: Algebraic Simplification and Strength Reduction on TAC
+        tac_peephole = PeepholeOptimizer.optimize_tac(tac_prog)
+
         # Pass 1: CFG + Reaching Definitions Constant Propagation & Folding
-        cfg1 = ControlFlowGraph.build(tac_prog)
+        cfg1 = ControlFlowGraph.build(tac_peephole)
         reach_analyzer = ReachingDefinitionsAnalyzer(cfg1)
         tac_prop = reach_analyzer.optimize_constant_propagation()
 
@@ -45,15 +49,18 @@ class Optimizer:
         live_analyzer = LiveVariableAnalyzer(cfg2)
         tac_dce = live_analyzer.eliminate_dead_code()
 
+        # Pass 2.5: Post-DCE algebraic cleanup & jump folding
+        tac_final = PeepholeOptimizer.optimize_tac(tac_dce)
+
         # Pass 3: Interference Graph & Graph Coloring Register Allocation
-        cfg3 = ControlFlowGraph.build(tac_dce)
+        cfg3 = ControlFlowGraph.build(tac_final)
         interference_graph = InterferenceGraph.build_from_cfg(cfg3)
         allocator = GraphColoringAllocator(interference_graph)
         reg_map = allocator.allocate()
 
         num_vars = len(interference_graph.nodes)
         num_regs = len(set(reg_map.values())) if reg_map else 0
-        opt_count = len(tac_dce.instructions)
+        opt_count = len(tac_final.instructions)
 
         report = OptimizationReport(raw_count, opt_count, num_vars, num_regs)
-        return tac_dce, reg_map, report
+        return tac_final, reg_map, report

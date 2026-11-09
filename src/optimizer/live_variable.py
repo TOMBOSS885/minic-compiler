@@ -49,8 +49,8 @@ class LiveVariableAnalyzer:
             changed = False
             iterations += 1
 
-            # Traverse blocks backwards
-            for bb in reversed(self.cfg.blocks):
+            # Traverse blocks in Post-Order (optimal for backward dataflow analysis)
+            for bb in self.cfg.get_post_order():
                 bid = bb.block_id
                 # OUT[B] = Union_{S in succ(B)} IN[S]
                 new_out: Set[str] = set()

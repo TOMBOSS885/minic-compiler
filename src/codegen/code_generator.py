@@ -6,6 +6,7 @@ Supports optional register mapping provided by register allocators (e.g., Graph 
 from typing import Dict, Optional, Any
 from src.common.tac import TACInstruction, TACOp, TACProgram
 from src.codegen.target_instr import TargetInstruction, TargetProgram
+from src.optimizer.peephole import PeepholeOptimizer
 
 
 class CodeGenerator:
@@ -70,4 +71,4 @@ class CodeGenerator:
                 prog.add(TargetInstruction("PRINT", val))
 
         prog.add(TargetInstruction("HALT"))
-        return prog
+        return PeepholeOptimizer.optimize_asm(prog)

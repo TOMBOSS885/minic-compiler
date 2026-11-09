@@ -112,6 +112,30 @@ class ControlFlowGraph:
 
         return cls(blocks)
 
+    def get_post_order(self) -> List[BasicBlock]:
+        """Returns blocks in Post-Order (optimal for backward dataflow analysis)."""
+        visited = set()
+        order = []
+
+        def dfs(bid: int):
+            visited.add(bid)
+            if bid in self.block_map:
+                for succ in sorted(list(self.block_map[bid].successors)):
+                    if succ not in visited:
+                        dfs(succ)
+                order.append(self.block_map[bid])
+
+        if self.blocks:
+            dfs(self.blocks[0].block_id)
+            for b in self.blocks:
+                if b.block_id not in visited:
+                    dfs(b.block_id)
+        return order
+
+    def get_rpo(self) -> List[BasicBlock]:
+        """Returns blocks in Reverse Post-Order (RPO, optimal for forward dataflow analysis)."""
+        return list(reversed(self.get_post_order()))
+
     def to_dot(self) -> str:
         """Export CFG in Graphviz DOT format."""
         dot_lines = ["digraph CFG {", '    node [shape=box, fontname="Courier"];']
