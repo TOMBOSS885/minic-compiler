@@ -23,27 +23,11 @@ class CompilerError(Exception):
         self.stage = stage
 
     def format_diagnostic(self, source_code: Optional[str] = None, filename: str = "source.mc") -> str:
-        header = f"[{self.stage} Error] at line {self.location.line}, col {self.location.column}: {self.message}" if self.location else f"[{self.stage} Error]: {self.message}"
-        if not source_code or not self.location:
-            return header
+        """保留历史调用方式，格式化规则统一维护在诊断模块中。"""
+        # 延迟导入可避免错误定义模块与诊断展示模块相互导入。
+        from src.diagnostic import DiagnosticReporter
 
-        lines = source_code.splitlines()
-        if 1 <= self.location.line <= len(lines):
-            line_str = lines[self.location.line - 1]
-            pad = max(len(str(self.location.line)), 2)
-            prefix = line_str[:max(0, self.location.column - 1)]
-            visual_col = len(prefix.expandtabs(4)) + 1
-            pointer = " " * (visual_col - 1) + "^"
-            bar_prefix = " " * pad + " |"
-            return (
-                f"{header}\n"
-                f"  --> {filename}:{self.location.line}:{self.location.column}\n"
-                f"{bar_prefix}\n"
-                f"  {self.location.line:>{pad}} | {line_str.expandtabs(4)}\n"
-                f"  {' ' * pad} | {pointer}\n"
-                f"{bar_prefix}"
-            )
-        return header
+        return DiagnosticReporter.report(self, source_code, filename, use_color=False)
 
 
 class LexicalError(CompilerError):

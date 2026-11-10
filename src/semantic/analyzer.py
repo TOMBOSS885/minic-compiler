@@ -44,8 +44,8 @@ class SemanticAnalyzer(ASTVisitor):
             return
 
         # Check redeclaration in the same scope
-        if self.symbol_table.current_scope.lookup_current(node.name):
-            prev = self.symbol_table.current_scope.lookup_current(node.name)
+        prev = self.symbol_table.current_scope.lookup_current(node.name)
+        if prev is not None:
             err = SemanticError(
                 f"Redeclaration of variable '{node.name}' in the same scope (first declared at line {prev.location.line}, col {prev.location.column})",
                 location=node.location
