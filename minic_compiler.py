@@ -74,7 +74,7 @@ class MiniCCompiler:
             return True
 
         except CompilerError as e:
-            print(DiagnosticReporter.report(e, self.source_code), file=sys.stderr)
+            print(DiagnosticReporter.report(e, self.source_code, filename=self.filename), file=sys.stderr)
             return False
 
     def execute(self) -> Optional[str]:

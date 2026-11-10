@@ -18,10 +18,11 @@ class Parser:
         self.tokens = tokens
         self.source_code = source_code
         self.pos = 0
+        self.previous_token: Optional[Token] = None
 
     def _peek(self, offset: int = 0) -> Token:
         idx = self.pos + offset
-        if idx < len(self.tokens):
+        if 0 <= idx < len(self.tokens):
             return self.tokens[idx]
         return self.tokens[-1]  # Return EOF
 
@@ -39,7 +40,15 @@ class Parser:
         tok = self._peek()
         if not self._is_at_end():
             self.pos += 1
+        self.previous_token = tok
         return tok
+
+    def _previous(self) -> Optional[Token]:
+        if self.previous_token is not None:
+            return self.previous_token
+        if self.pos > 0:
+            return self.tokens[self.pos - 1]
+        return None
 
     def _is_at_end(self) -> bool:
         return self._peek().type == TokenType.EOF
@@ -49,6 +58,25 @@ class Parser:
             return self._advance()
         tok = self._peek()
         raise SyntaxError(f"{error_msg} (got '{tok.value}' [{tok.type.name}])", location=tok.location)
+
+    def _consume_semicolon(self, error_msg: str) -> Token:
+        if self._check(TokenType.SEMICOLON):
+            return self._advance()
+        tok = self._peek()
+        prev = self._previous()
+        # If the next token is on a subsequent line or at EOF, the semicolon was omitted at the end of the previous line!
+        if prev is not None and (tok.location.line > prev.location.line or tok.type == TokenType.EOF):
+            end_col = prev.location.column + len(str(prev.value))
+            err_loc = SourceLocation(prev.location.line, end_col)
+            raise SyntaxError(
+                f"{error_msg} (missing ';' at end of line {prev.location.line}, before '{tok.value}')",
+                location=err_loc
+            )
+        else:
+            raise SyntaxError(
+                f"{error_msg} (missing ';' before '{tok.value}')",
+                location=tok.location
+            )
 
     # ---------------- Parsing Entry Point ----------------
     def parse(self) -> Program:
@@ -108,14 +136,14 @@ class Parser:
         if self._match(TokenType.ASSIGN):
             init_expr = self._parse_expression()
 
-        self._consume(TokenType.SEMICOLON, "Expected ';' after variable declaration")
+        self._consume_semicolon("Expected ';' after variable declaration")
         return VarDeclStmt(var_type, name_tok.value, init_expr, type_tok.location)
 
     def _parse_assignment(self) -> AssignStmt:
         name_tok = self._advance()  # identifier
         assign_tok = self._consume(TokenType.ASSIGN, "Expected '=' in assignment")
         expr = self._parse_expression()
-        self._consume(TokenType.SEMICOLON, "Expected ';' after assignment")
+        self._consume_semicolon("Expected ';' after assignment")
         return AssignStmt(name_tok.value, expr, name_tok.location)
 
     def _parse_block(self) -> BlockStmt:
@@ -161,7 +189,7 @@ class Parser:
         expr = self._parse_expression()
         if has_paren:
             self._consume(TokenType.RPAREN, "Expected ')' after print expression")
-        self._consume(TokenType.SEMICOLON, "Expected ';' after print statement")
+        self._consume_semicolon("Expected ';' after print statement")
         return PrintStmt(expr, print_tok.location)
 
     # ---------------- Expression Parsers (Precedence climbing) ----------------
@@ -172,7 +200,7 @@ class Parser:
         expr = self._parse_logical_and()
         while self._match(TokenType.OR):
             op = "||"
-            loc = self._peek(-1).location
+            loc = self._previous().location
             right = self._parse_logical_and()
             expr = BinaryExpr(op, expr, right, loc)
         return expr
@@ -181,7 +209,7 @@ class Parser:
         expr = self._parse_equality()
         while self._match(TokenType.AND):
             op = "&&"
-            loc = self._peek(-1).location
+            loc = self._previous().location
             right = self._parse_equality()
             expr = BinaryExpr(op, expr, right, loc)
         return expr

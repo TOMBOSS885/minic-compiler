@@ -206,4 +206,4 @@ with col_viewer:
             st.json(vm_res.registers)
 
     except CompilerError as e:
-        st.error(DiagnosticReporter.report(e, source_code, use_color=False))
+        st.error(DiagnosticReporter.report(e, source_code, filename="playground.mc", use_color=False))

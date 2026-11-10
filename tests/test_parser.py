@@ -58,6 +58,17 @@ class TestParser(unittest.TestCase):
         with self.assertRaises(SyntaxError) as ctx:
             Parser(tokens, code).parse()
         self.assertIn("Expected ';'", ctx.exception.message)
+        self.assertEqual(ctx.exception.location.line, 1)
+        self.assertEqual(ctx.exception.location.column, 11)
+
+    def test_syntax_error_missing_semicolon_multiline(self):
+        code = "int a = 10\nint b = 20;"
+        tokens = Lexer(code).tokenize()
+        with self.assertRaises(SyntaxError) as ctx:
+            Parser(tokens, code).parse()
+        self.assertIn("missing ';'", ctx.exception.message)
+        self.assertEqual(ctx.exception.location.line, 1)
+        self.assertEqual(ctx.exception.location.column, 11)
 
     def test_ast_printer_formats(self):
         code = "int a = 1 + 2;"

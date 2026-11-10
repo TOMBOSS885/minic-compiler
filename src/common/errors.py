@@ -22,7 +22,7 @@ class CompilerError(Exception):
         self.location = location
         self.stage = stage
 
-    def format_diagnostic(self, source_code: Optional[str] = None) -> str:
+    def format_diagnostic(self, source_code: Optional[str] = None, filename: str = "source.mc") -> str:
         loc_str = str(self.location) if self.location else "unknown"
         header = f"[{self.stage} Error] at line {self.location.line}, col {self.location.column}: {self.message}" if self.location else f"[{self.stage} Error]: {self.message}"
         if not source_code or not self.location:
@@ -31,12 +31,18 @@ class CompilerError(Exception):
         lines = source_code.splitlines()
         if 1 <= self.location.line <= len(lines):
             line_str = lines[self.location.line - 1]
-            pad = len(str(self.location.line))
-            pointer = " " * (self.location.column - 1) + "^"
+            pad = max(len(str(self.location.line)), 2)
+            prefix = line_str[:max(0, self.location.column - 1)]
+            visual_col = len(prefix.expandtabs(4)) + 1
+            pointer = " " * (visual_col - 1) + "^"
+            bar_prefix = " " * pad + " |"
             return (
                 f"{header}\n"
-                f"  {self.location.line:>{pad}} | {line_str}\n"
-                f"  {' ' * pad} | {pointer}"
+                f"  --> {filename}:{self.location.line}:{self.location.column}\n"
+                f"{bar_prefix}\n"
+                f"  {self.location.line:>{pad}} | {line_str.expandtabs(4)}\n"
+                f"  {' ' * pad} | {pointer}\n"
+                f"{bar_prefix}"
             )
         return header
 

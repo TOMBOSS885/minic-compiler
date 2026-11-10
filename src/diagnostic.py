@@ -1,6 +1,7 @@
 """
 Diagnostic reporting engine for MiniC compiler.
 Formats errors with ANSI color, line numbers, and caret/tilde underlines.
+Accurately aligns gutters and visual columns (including tab expansion).
 """
 
 import sys
@@ -21,7 +22,12 @@ class Colors:
 
 class DiagnosticReporter:
     @staticmethod
-    def report(err: CompilerError, source_code: Optional[str] = None, use_color: bool = True) -> str:
+    def report(
+        err: CompilerError,
+        source_code: Optional[str] = None,
+        filename: str = "source.mc",
+        use_color: bool = True
+    ) -> str:
         red = Colors.RED if use_color else ""
         yellow = Colors.YELLOW if use_color else ""
         blue = Colors.BLUE if use_color else ""
@@ -39,16 +45,24 @@ class DiagnosticReporter:
         loc = err.location
         if 1 <= loc.line <= len(lines):
             line_content = lines[loc.line - 1]
-            line_num_str = f"{loc.line:>4}"
-            pointer = " " * (loc.column - 1) + f"{red}{bold}^{reset}"
+            pad = max(len(str(loc.line)), 2)
+
+            # Expand tabs to 4 spaces for visual alignment
+            prefix = line_content[:max(0, loc.column - 1)]
+            visual_col = len(prefix.expandtabs(4)) + 1
+            pointer = " " * (visual_col - 1) + f"{red}{bold}^{reset}"
+
+            bar_prefix = f"{blue}{' ' * pad} |{reset}"
+            num_line   = f"{blue}{loc.line:>{pad}} |{reset} {line_content.expandtabs(4)}"
+            ptr_line   = f"{blue}{' ' * pad} |{reset} {pointer}"
 
             formatted = (
                 f"{title}\n"
-                f"  {blue}-->{reset} source.mc:{loc.line}:{loc.column}\n"
-                f"   {blue}|{reset}\n"
-                f"{blue}{line_num_str} |{reset} {line_content}\n"
-                f"   {blue}|{reset} {pointer}\n"
-                f"   {blue}|{reset}"
+                f"  {blue}-->{reset} {filename}:{loc.line}:{loc.column}\n"
+                f"{bar_prefix}\n"
+                f"{num_line}\n"
+                f"{ptr_line}\n"
+                f"{bar_prefix}"
             )
             return formatted
 
