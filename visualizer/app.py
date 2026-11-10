@@ -1,6 +1,8 @@
 """Streamlit workbench for exploring every MiniC compilation stage."""
 
 from pathlib import Path
+import html as html_lib
+import re
 import sys
 from typing import Any, Dict, Optional, Tuple
 
@@ -29,6 +31,43 @@ st.set_page_config(
     page_title="MiniC Compiler Explorer",
     layout="wide",
     page_icon="⚡",
+)
+
+st.markdown(
+    """
+    <style>
+    .stApp { background: var(--background-color); }
+    [data-testid="stSidebar"] { background: var(--secondary-background-color); }
+    .minic-hero { padding: 1.25rem 1.5rem; border-radius: 18px; color: #f8fafc;
+        background: linear-gradient(120deg, #172554 0%, #1e3a8a 55%, #2563eb 100%);
+        box-shadow: 0 10px 28px rgba(30, 64, 175, 0.22); margin-bottom: 1rem; }
+    .minic-hero h1 { margin: 0; font-size: 1.8rem; color: #f8fafc; }
+    .minic-hero p { margin: 0.35rem 0 0; color: #dbeafe; }
+    .stage-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.55rem; margin: 0.9rem 0 1rem; }
+    .stage-card { padding: 0.7rem 0.8rem; border-radius: 12px; background: var(--secondary-background-color);
+        border: 1px solid #e2e8f0; min-height: 4.2rem; }
+    .stage-card .name { font-weight: 700; color: var(--text-color); font-size: 0.86rem; }
+    .stage-card .detail { color: var(--text-color); opacity: 0.75; font-size: 0.74rem;
+        margin-top: 0.25rem; overflow-wrap: anywhere; }
+    .stage-card.ok { border-left: 4px solid #16a34a; }
+    .stage-card.fail { border-left: 4px solid #dc2626; }
+    .stage-card.pending { border-left: 4px solid #94a3b8; }
+    .terminal { background: #0b1220; color: #d1d5db; border: 1px solid #263247;
+        border-radius: 12px; padding: 0.95rem 1rem; overflow-x: auto;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.04), 0 8px 18px rgba(15,23,42,0.12); }
+    .terminal pre { margin: 0; white-space: pre-wrap; font-family: ui-monospace,
+        SFMono-Regular, Menlo, monospace; font-size: 0.86rem; line-height: 1.5; }
+    .terminal-head { font-size: 0.75rem; color: #94a3b8; border-bottom: 1px solid #263247;
+        padding-bottom: 0.65rem; margin-bottom: 0.75rem; letter-spacing: 0.03em; }
+    .terminal-error { color: #f87171; font-weight: 700; }
+    .terminal-location { color: #67e8f9; }
+    .terminal-caret { color: #fb7185; font-weight: 700; }
+    .terminal-success { color: #86efac; }
+    @media (max-width: 900px) { .stage-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    </style>
+    """,
+    unsafe_allow_html=True,
 )
 
 CASE_DESCRIPTIONS = {
@@ -100,6 +139,53 @@ def diagnostic_text(error: Exception, source_code: str, filename: str) -> str:
     return f"{type(error).__name__}: {error}"
 
 
+def render_terminal(text: str, tone: str = "error") -> None:
+    """Render diagnostics or stdout in a compact colored terminal panel."""
+    # Escape user-controlled source before adding our own color spans.  A
+    # MiniC comment containing HTML must remain plain text in the terminal.
+    if tone == "success":
+        body = f'<span class="terminal-success">{html_lib.escape(text)}</span>'
+        title = "STDOUT · 程序输出"
+    else:
+        lines = []
+        for index, line in enumerate(text.splitlines()):
+            escaped = html_lib.escape(line)
+            if index == 0:
+                # Runtime failures do not have a CompilerError stage badge,
+                # but should receive the same red emphasis as compile errors.
+                escaped = f'<span class="terminal-error">{escaped}</span>'
+            elif line.lstrip().startswith("-->"):
+                escaped = f'<span class="terminal-location">{escaped}</span>'
+            elif re.fullmatch(r"[\s|^~]+", line) and "^" in line:
+                escaped = f'<span class="terminal-caret">{escaped}</span>'
+            lines.append(escaped)
+        body = "\n".join(lines)
+        title = "STDERR · 错误诊断"
+    st.markdown(
+        f'<div class="terminal"><div class="terminal-head">{title}</div>'
+        f'<pre>{body}</pre></div>',
+        unsafe_allow_html=True,
+    )
+
+
+def render_stage_overview(outputs: Dict[str, Any]) -> None:
+    """Show compact colored cards before the detailed tabs."""
+    cards = []
+    for stage in STAGES:
+        status = outputs["status"][stage]
+        status_name = status["状态"]
+        card_class = {"通过": "ok", "失败": "fail", "未执行": "pending"}.get(
+            status_name, "pending"
+        )
+        cards.append(
+            f'<div class="stage-card {card_class}">'
+            f'<div class="name">{html_lib.escape(stage)} · {html_lib.escape(status_name)}</div>'
+            f'<div class="detail">{html_lib.escape(status["说明"])}</div>'
+            "</div>"
+        )
+    st.markdown(f'<div class="stage-grid">{"".join(cards)}</div>', unsafe_allow_html=True)
+
+
 def show_blocked(
     stage: str,
     failure: Optional[Tuple[str, Exception]],
@@ -109,7 +195,7 @@ def show_blocked(
     """Explain why a stage has no output instead of leaving a blank tab."""
     if failure and failure[0] == stage:
         st.error(f"{stage}失败")
-        st.code(diagnostic_text(failure[1], source_code, filename), language="text")
+        render_terminal(diagnostic_text(failure[1], source_code, filename))
     else:
         st.info("该阶段尚未执行：前面的阶段已经失败。")
 
@@ -229,8 +315,11 @@ def run_pipeline(source_code: str, filename: str, enable_opt: bool) -> Dict[str,
     return outputs
 
 
-st.title("⚡ MiniC 简化编译器：交互式全流程可视化工作台")
-st.markdown("*逐阶段查看 MiniC 从源码到虚拟机执行的完整过程，并定位错误发生阶段。*")
+st.markdown(
+    '<div class="minic-hero"><h1>⚡ MiniC Compiler Explorer</h1>'
+    '<p>从源码、Token、AST 到 TAC、CFG、目标代码和虚拟机执行的可视化编译流水线</p></div>',
+    unsafe_allow_html=True,
+)
 
 correct_cases = discover_cases("correct")
 error_cases = discover_cases("error")
@@ -267,6 +356,7 @@ if failure:
     st.error(f"流水线在【{failure[0]}】阶段停止：{type(failure[1]).__name__}")
 else:
     st.success("流水线已完成：所有阶段通过。")
+render_stage_overview(outputs)
 
 (
     tab_token,
@@ -299,7 +389,7 @@ with tab_token:
             }
             for token in outputs["tokens"]
         ]
-        st.dataframe(rows, use_container_width=True, height=400)
+        st.dataframe(rows, width="stretch", height=400)
     else:
         show_blocked("词法分析", failure, source_code, selected_case["path"])
 
@@ -316,7 +406,32 @@ with tab_ast:
 
 with tab_sym:
     if outputs["symtab"] is not None:
-        st.code(outputs["symtab"].format_tabular(), language="text")
+        symbol_rows = []
+        for scope in outputs["symtab"].all_scopes:
+            for symbol in scope.symbols.values():
+                symbol_rows.append(
+                    {
+                        "作用域": symbol.scope_id,
+                        "名称": symbol.name,
+                        "内部存储名": symbol.storage_name,
+                        "类型": symbol.type_name,
+                        "已初始化": symbol.is_initialized,
+                        "声明位置": str(symbol.location),
+                    }
+                )
+        if symbol_rows:
+            st.dataframe(
+                symbol_rows,
+                width="stretch",
+                hide_index=True,
+                height=360,
+                column_config={
+                    "已初始化": st.column_config.CheckboxColumn("已初始化"),
+                },
+            )
+        else:
+            st.info("当前程序没有变量声明，符号表为空。")
+        st.caption("内部存储名用于区分嵌套作用域中的同名变量。")
     else:
         show_blocked("语义分析", failure, source_code, selected_case["path"])
 
@@ -356,7 +471,7 @@ with tab_vm:
     if outputs["vm_res"] is not None:
         st.markdown("### 🖥️ 标准输出")
         if outputs["vm_res"].stdout.strip():
-            st.code(outputs["vm_res"].stdout, language="text")
+            render_terminal(outputs["vm_res"].stdout, tone="success")
         else:
             st.info("程序正常结束，没有标准输出。")
         st.metric("执行时钟周期", outputs["vm_res"].cycles)
@@ -369,13 +484,10 @@ with tab_diag:
         {"阶段": stage, **outputs["status"][stage]}
         for stage in STAGES
     ]
-    st.dataframe(status_rows, use_container_width=True, hide_index=True)
+    st.dataframe(status_rows, width="stretch", hide_index=True)
     if failure:
         st.subheader(f"失败详情：{failure[0]}")
-        st.code(
-            diagnostic_text(failure[1], source_code, selected_case["path"]),
-            language="text",
-        )
+        render_terminal(diagnostic_text(failure[1], source_code, selected_case["path"]))
         if category == "错误案例":
             st.caption("错误案例用于演示编译器如何在对应阶段发现并定位问题。")
     else:
