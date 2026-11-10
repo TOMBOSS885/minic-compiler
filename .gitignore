@@ -5,3 +5,13 @@ __pycache__/
 .coverage
 dist/
 build/
+
+# 本地工具缓存与虚拟环境
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+htmlcov/
+
+# 本机凭据不属于课程工程源码
+.aws
