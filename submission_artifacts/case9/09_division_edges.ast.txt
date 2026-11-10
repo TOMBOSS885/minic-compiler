@@ -1,0 +1,22 @@
+Program (6 stmts)
+├── VarDecl: int first [with init] (line 2)
+│   └── BinaryExpr ('/') -> int
+│       ├── UnaryExpr ('-') -> int
+│       │   └── IntLiteral: 7
+│       └── IntLiteral: 2
+├── VarDecl: int second [with init] (line 3)
+│   └── BinaryExpr ('/') -> int
+│       ├── IntLiteral: 7
+│       └── UnaryExpr ('-') -> int
+│           └── IntLiteral: 2
+├── VarDecl: int third [with init] (line 4)
+│   └── BinaryExpr ('/') -> int
+│       ├── UnaryExpr ('-') -> int
+│       │   └── IntLiteral: 9
+│       └── IntLiteral: 4
+├── PrintStmt (line 6)
+│   └── Var: first -> int
+├── PrintStmt (line 7)
+│   └── Var: second -> int
+└── PrintStmt (line 8)
+    └── Var: third -> int

@@ -1,0 +1,25 @@
+Program (6 stmts)
+├── VarDecl: bool left [with init] (line 2)
+│   └── BoolLiteral: true
+├── VarDecl: bool right [with init] (line 3)
+│   └── BoolLiteral: false
+├── VarDecl: bool result [with init] (line 4)
+│   └── BinaryExpr ('||') -> bool
+│       ├── BinaryExpr ('&&') -> bool
+│       │   ├── Var: left -> bool
+│       │   └── UnaryExpr ('!') -> bool
+│       │       └── Var: right -> bool
+│       └── BoolLiteral: false
+├── VarDecl: int score [with init] (line 5)
+│   └── BinaryExpr ('+') -> int
+│       ├── UnaryExpr ('-') -> int
+│       │   └── BinaryExpr ('*') -> int
+│       │       ├── IntLiteral: 3
+│       │       └── IntLiteral: 2
+│       └── BinaryExpr ('/') -> int
+│           ├── IntLiteral: 10
+│           └── IntLiteral: 2
+├── PrintStmt (line 7)
+│   └── Var: result -> bool
+└── PrintStmt (line 8)
+    └── Var: score -> int

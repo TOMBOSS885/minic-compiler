@@ -1,0 +1,11 @@
+digraph CFG {
+    node [shape=box, fontname="Courier"];
+    B0 [label="BB0:\nn = 10\nsum = 0\ni = 1"];
+    B1 [label="BB1:\nLabel L0\n$t0 = i <= 10\nCjmp ($t0, L1, L2)"];
+    B2 [label="BB2:\nLabel L1\n$t1 = sum + i\nsum = $t1\n$t2 = i + 1\ni = $t2\nJmp L0"];
+    B3 [label="BB3:\nLabel L2\nprint n\nprint sum"];
+    B0 -> B1;
+    B1 -> B2;
+    B1 -> B3;
+    B2 -> B1;
+}

@@ -1,0 +1,18 @@
+Program (4 stmts)
+├── VarDecl: int value [with init] (line 2)
+│   └── IntLiteral: 10
+├── VarDecl: bool enabled [with init] (line 3)
+│   └── BoolLiteral: true
+├── IfStmt (line 5)
+│   ├── Var: enabled -> bool
+│   └── Block (3 stmts)
+│       ├── VarDecl: int value [with init] (line 6)
+│       │   └── IntLiteral: 3
+│       ├── Assign: value = ... (line 7)
+│       │   └── BinaryExpr ('+') -> int
+│       │       ├── Var: value -> int
+│       │       └── IntLiteral: 2
+│       └── PrintStmt (line 8)
+│           └── Var: value -> int
+└── PrintStmt (line 11)
+    └── Var: value -> int

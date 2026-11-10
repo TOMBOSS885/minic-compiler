@@ -1,0 +1,18 @@
+digraph CFG {
+    node [shape=box, fontname="Courier"];
+    B0 [label="BB0:\ni = 0\ntotal = 0"];
+    B1 [label="BB1:\nLabel L0\n$t0 = i < 4\nCjmp ($t0, L1, L2)"];
+    B2 [label="BB2:\nLabel L1\n$t1 = i == 2\nCjmp ($t1, L3, L5)"];
+    B3 [label="BB3:\nLabel L3\n$t2 = total + 10\ntotal = $t2\nJmp L4"];
+    B4 [label="BB4:\nLabel L5\n$t3 = total + i\ntotal = $t3"];
+    B5 [label="BB5:\nLabel L4\n$t4 = i + 1\ni = $t4\nJmp L0"];
+    B6 [label="BB6:\nLabel L2\nprint total\nprint i"];
+    B0 -> B1;
+    B1 -> B2;
+    B1 -> B6;
+    B2 -> B3;
+    B2 -> B4;
+    B3 -> B5;
+    B4 -> B5;
+    B5 -> B1;
+}

@@ -1,0 +1,4 @@
+Scope    | Name         | Type     | Init   | Location  
+-------------------------------------------------------
+Scope 0  | i            | int      | True   | 2:1       
+Scope 0  | total        | int      | True   | 3:1       

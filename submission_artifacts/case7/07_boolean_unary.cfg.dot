@@ -1,0 +1,4 @@
+digraph CFG {
+    node [shape=box, fontname="Courier"];
+    B0 [label="BB0:\nresult = 1\nscore = -1\nprint result\nprint score"];
+}

@@ -1,0 +1,8 @@
+=== Virtual Machine Execution Result ===
+Cycles Executed: 7
+Halted Normally: True
+Final Registers / Variables: {'R2': -3, 'R1': -3, 'R0': -2}
+Standard Output:
+-3
+-3
+-2

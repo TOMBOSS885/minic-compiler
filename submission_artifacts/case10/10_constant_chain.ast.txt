@@ -1,0 +1,21 @@
+Program (6 stmts)
+├── VarDecl: int a [with init] (line 2)
+│   └── IntLiteral: 1
+├── VarDecl: int b [with init] (line 3)
+│   └── BinaryExpr ('+') -> int
+│       ├── Var: a -> int
+│       └── IntLiteral: 2
+├── VarDecl: int c [with init] (line 4)
+│   └── BinaryExpr ('*') -> int
+│       ├── Var: b -> int
+│       └── IntLiteral: 4
+├── VarDecl: bool matches [with init] (line 5)
+│   └── BinaryExpr ('||') -> bool
+│       ├── BinaryExpr ('==') -> bool
+│       │   ├── Var: c -> int
+│       │   └── IntLiteral: 12
+│       └── BoolLiteral: false
+├── PrintStmt (line 7)
+│   └── Var: c -> int
+└── PrintStmt (line 8)
+    └── Var: matches -> bool

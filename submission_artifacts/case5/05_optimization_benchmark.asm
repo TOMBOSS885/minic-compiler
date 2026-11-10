@@ -1,16 +1,14 @@
-    LOADI    R3, 50
+    LOADI    R2, 50
+    LOADI    R0, 0
     LOADI    R1, 0
-    LOADI    R2, 0
 L0:
-    CMP_LT   R0, R2, 5
-    CJMP     R0, L1, L2
+    CMP_LT   R3, R1, 5
+    CJMP     R3, L1, L2
 L1:
-    ADD      R0, R1, R2
-    MOV      R1, R0
-    ADD      R0, R2, 1
-    MOV      R2, R0
+    ADD      R0, R0, R1
+    ADD      R1, R1, 1
     JMP      L0
 L2:
-    PRINT    R3
-    PRINT    R1
+    PRINT    R2
+    PRINT    R0
     HALT

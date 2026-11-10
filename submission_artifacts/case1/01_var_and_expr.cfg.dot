@@ -1,0 +1,4 @@
+digraph CFG {
+    node [shape=box, fontname="Courier"];
+    B0 [label="BB0:\nc = 18\nflag1 = 1\nflag2 = 0\nprint c\nprint flag1\nprint flag2"];
+}

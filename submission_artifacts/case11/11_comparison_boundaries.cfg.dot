@@ -1,0 +1,11 @@
+digraph CFG {
+    node [shape=box, fontname="Courier"];
+    B0 [label="BB0:\nlow = 0\nhigh = 3\n$t4 = 1\nCjmp ($t4, L0, L2)"];
+    B1 [label="BB1:\nLabel L0\nprint high\nJmp L1"];
+    B2 [label="BB2:\nLabel L2\nprint low"];
+    B3 [label="BB3:\nLabel L1"];
+    B0 -> B1;
+    B0 -> B2;
+    B1 -> B3;
+    B2 -> B3;
+}

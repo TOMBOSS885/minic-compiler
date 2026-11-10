@@ -1,0 +1,6 @@
+Scope    | Name         | Type     | Init   | Location  
+-------------------------------------------------------
+Scope 0  | a            | int      | True   | 2:1       
+Scope 0  | b            | int      | True   | 3:1       
+Scope 0  | c            | int      | True   | 4:1       
+Scope 0  | matches      | bool     | True   | 5:1       

@@ -1,0 +1,122 @@
+{
+  "node_type": "Program",
+  "location": "2:1",
+  "statements": [
+    {
+      "node_type": "VarDeclStmt",
+      "location": "2:1",
+      "var_type": "int",
+      "name": "a",
+      "init_expr": {
+        "node_type": "IntLiteralExpr",
+        "location": "2:9",
+        "inferred_type": "int",
+        "value": 1
+      }
+    },
+    {
+      "node_type": "VarDeclStmt",
+      "location": "3:1",
+      "var_type": "int",
+      "name": "b",
+      "init_expr": {
+        "node_type": "BinaryExpr",
+        "location": "3:11",
+        "inferred_type": "int",
+        "op": "+",
+        "left": {
+          "node_type": "VarExpr",
+          "location": "3:9",
+          "inferred_type": "int",
+          "name": "a"
+        },
+        "right": {
+          "node_type": "IntLiteralExpr",
+          "location": "3:13",
+          "inferred_type": "int",
+          "value": 2
+        }
+      }
+    },
+    {
+      "node_type": "VarDeclStmt",
+      "location": "4:1",
+      "var_type": "int",
+      "name": "c",
+      "init_expr": {
+        "node_type": "BinaryExpr",
+        "location": "4:11",
+        "inferred_type": "int",
+        "op": "*",
+        "left": {
+          "node_type": "VarExpr",
+          "location": "4:9",
+          "inferred_type": "int",
+          "name": "b"
+        },
+        "right": {
+          "node_type": "IntLiteralExpr",
+          "location": "4:13",
+          "inferred_type": "int",
+          "value": 4
+        }
+      }
+    },
+    {
+      "node_type": "VarDeclStmt",
+      "location": "5:1",
+      "var_type": "bool",
+      "name": "matches",
+      "init_expr": {
+        "node_type": "BinaryExpr",
+        "location": "5:26",
+        "inferred_type": "bool",
+        "op": "||",
+        "left": {
+          "node_type": "BinaryExpr",
+          "location": "5:19",
+          "inferred_type": "bool",
+          "op": "==",
+          "left": {
+            "node_type": "VarExpr",
+            "location": "5:17",
+            "inferred_type": "int",
+            "name": "c"
+          },
+          "right": {
+            "node_type": "IntLiteralExpr",
+            "location": "5:22",
+            "inferred_type": "int",
+            "value": 12
+          }
+        },
+        "right": {
+          "node_type": "BoolLiteralExpr",
+          "location": "5:29",
+          "inferred_type": "bool",
+          "value": false
+        }
+      }
+    },
+    {
+      "node_type": "PrintStmt",
+      "location": "7:1",
+      "expr": {
+        "node_type": "VarExpr",
+        "location": "7:7",
+        "inferred_type": "int",
+        "name": "c"
+      }
+    },
+    {
+      "node_type": "PrintStmt",
+      "location": "8:1",
+      "expr": {
+        "node_type": "VarExpr",
+        "location": "8:7",
+        "inferred_type": "bool",
+        "name": "matches"
+      }
+    }
+  ]
+}

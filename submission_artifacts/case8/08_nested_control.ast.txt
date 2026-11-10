@@ -1,0 +1,32 @@
+Program (5 stmts)
+├── VarDecl: int i [with init] (line 2)
+│   └── IntLiteral: 0
+├── VarDecl: int total [with init] (line 3)
+│   └── IntLiteral: 0
+├── WhileStmt (line 5)
+│   ├── BinaryExpr ('<') -> bool
+│   │   ├── Var: i -> int
+│   │   └── IntLiteral: 4
+│   └── Block (2 stmts)
+│       ├── IfStmt [with else] (line 6)
+│       │   ├── BinaryExpr ('==') -> bool
+│       │   │   ├── Var: i -> int
+│       │   │   └── IntLiteral: 2
+│       │   ├── Block (1 stmts)
+│       │   │   └── Assign: total = ... (line 7)
+│       │   │       └── BinaryExpr ('+') -> int
+│       │   │           ├── Var: total -> int
+│       │   │           └── IntLiteral: 10
+│       │   └── Block (1 stmts)
+│       │       └── Assign: total = ... (line 9)
+│       │           └── BinaryExpr ('+') -> int
+│       │               ├── Var: total -> int
+│       │               └── Var: i -> int
+│       └── Assign: i = ... (line 11)
+│           └── BinaryExpr ('+') -> int
+│               ├── Var: i -> int
+│               └── IntLiteral: 1
+├── PrintStmt (line 14)
+│   └── Var: total -> int
+└── PrintStmt (line 15)
+    └── Var: i -> int

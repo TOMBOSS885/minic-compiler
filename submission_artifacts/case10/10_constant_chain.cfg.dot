@@ -1,0 +1,4 @@
+digraph CFG {
+    node [shape=box, fontname="Courier"];
+    B0 [label="BB0:\nc = 12\nmatches = 1\nprint c\nprint matches"];
+}

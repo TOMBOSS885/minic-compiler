@@ -1,21 +1,18 @@
-    LOADI    count, 7
-    LOADI    f0, 0
-    LOADI    f1, 1
-    LOADI    next, 0
-    LOADI    k, 2
-    PRINT    f0
-    PRINT    f1
+    LOADI    R3, 0
+    LOADI    R2, 1
+    LOADI    R1, 2
+    PRINT    R3
+    PRINT    R2
 L0:
-    CMP_LT   t0, k, count
-    CJMP     t0, L1, L2
+    CMP_LT   R0, R1, 7
+    CJMP     R0, L1, L2
 L1:
-    ADD      t1, f0, f1
-    MOV      next, t1
-    PRINT    next
-    MOV      f0, f1
-    MOV      f1, next
-    ADD      t2, k, 1
-    MOV      k, t2
+    ADD      R0, R3, R2
+    PRINT    R0
+    MOV      R3, R2
+    MOV      R2, R0
+    ADD      R0, R1, 1
+    MOV      R1, R0
     JMP      L0
 L2:
     HALT

@@ -1,0 +1,102 @@
+{
+  "node_type": "Program",
+  "location": "2:1",
+  "statements": [
+    {
+      "node_type": "VarDeclStmt",
+      "location": "2:1",
+      "var_type": "int",
+      "name": "value",
+      "init_expr": {
+        "node_type": "IntLiteralExpr",
+        "location": "2:13",
+        "inferred_type": "int",
+        "value": 10
+      }
+    },
+    {
+      "node_type": "VarDeclStmt",
+      "location": "3:1",
+      "var_type": "bool",
+      "name": "enabled",
+      "init_expr": {
+        "node_type": "BoolLiteralExpr",
+        "location": "3:16",
+        "inferred_type": "bool",
+        "value": true
+      }
+    },
+    {
+      "node_type": "IfStmt",
+      "location": "5:1",
+      "cond": {
+        "node_type": "VarExpr",
+        "location": "5:5",
+        "inferred_type": "bool",
+        "name": "enabled"
+      },
+      "then_branch": {
+        "node_type": "BlockStmt",
+        "location": "5:14",
+        "statements": [
+          {
+            "node_type": "VarDeclStmt",
+            "location": "6:5",
+            "var_type": "int",
+            "name": "value",
+            "init_expr": {
+              "node_type": "IntLiteralExpr",
+              "location": "6:17",
+              "inferred_type": "int",
+              "value": 3
+            }
+          },
+          {
+            "node_type": "AssignStmt",
+            "location": "7:5",
+            "name": "value",
+            "expr": {
+              "node_type": "BinaryExpr",
+              "location": "7:19",
+              "inferred_type": "int",
+              "op": "+",
+              "left": {
+                "node_type": "VarExpr",
+                "location": "7:13",
+                "inferred_type": "int",
+                "name": "value"
+              },
+              "right": {
+                "node_type": "IntLiteralExpr",
+                "location": "7:21",
+                "inferred_type": "int",
+                "value": 2
+              }
+            }
+          },
+          {
+            "node_type": "PrintStmt",
+            "location": "8:5",
+            "expr": {
+              "node_type": "VarExpr",
+              "location": "8:11",
+              "inferred_type": "int",
+              "name": "value"
+            }
+          }
+        ]
+      },
+      "else_branch": null
+    },
+    {
+      "node_type": "PrintStmt",
+      "location": "11:1",
+      "expr": {
+        "node_type": "VarExpr",
+        "location": "11:7",
+        "inferred_type": "int",
+        "name": "value"
+      }
+    }
+  ]
+}

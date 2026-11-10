@@ -1,0 +1,4 @@
+digraph CFG {
+    node [shape=box, fontname="Courier"];
+    B0 [label="BB0:\nfirst = -3\nsecond = -3\nthird = -2\nprint first\nprint second\nprint third"];
+}

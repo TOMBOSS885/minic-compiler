@@ -1,0 +1,9 @@
+digraph CFG {
+    node [shape=box, fontname="Courier"];
+    B0 [label="BB0:\nvalue = 10\nenabled = 1\nCjmp (enabled, L0, L1)"];
+    B1 [label="BB1:\nLabel L0\n$scope1:value = 5\nprint $scope1:value"];
+    B2 [label="BB2:\nLabel L1\nprint value"];
+    B0 -> B1;
+    B0 -> B2;
+    B1 -> B2;
+}

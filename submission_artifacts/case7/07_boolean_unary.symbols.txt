@@ -1,0 +1,6 @@
+Scope    | Name         | Type     | Init   | Location  
+-------------------------------------------------------
+Scope 0  | left         | bool     | True   | 2:1       
+Scope 0  | right        | bool     | True   | 3:1       
+Scope 0  | result       | bool     | True   | 4:1       
+Scope 0  | score        | int      | True   | 5:1       

@@ -1,0 +1,25 @@
+digraph CFG {
+    node [shape=box, fontname="Courier"];
+    B0 [label="BB0:\nscore = 85\n$t0 = 0\nCjmp ($t0, L0, L2)"];
+    B1 [label="BB1:\nLabel L0\ngrade = 1\nJmp L1"];
+    B2 [label="BB2:\nLabel L2\n$t1 = 1\nCjmp ($t1, L3, L5)"];
+    B3 [label="BB3:\nLabel L3\ngrade = 2\nJmp L4"];
+    B4 [label="BB4:\nLabel L5\n$t2 = 1\nCjmp ($t2, L6, L8)"];
+    B5 [label="BB5:\nLabel L6\ngrade = 3\nJmp L7"];
+    B6 [label="BB6:\nLabel L8\ngrade = 4"];
+    B7 [label="BB7:\nLabel L7"];
+    B8 [label="BB8:\nLabel L4"];
+    B9 [label="BB9:\nLabel L1\nprint score\nprint grade"];
+    B0 -> B1;
+    B0 -> B2;
+    B1 -> B9;
+    B2 -> B3;
+    B2 -> B4;
+    B3 -> B8;
+    B4 -> B5;
+    B4 -> B6;
+    B5 -> B7;
+    B6 -> B7;
+    B7 -> B8;
+    B8 -> B9;
+}

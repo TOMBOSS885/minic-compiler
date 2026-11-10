@@ -1,16 +1,14 @@
-    LOADI    n, 10
-    LOADI    sum, 0
-    LOADI    i, 1
+    LOADI    R1, 10
+    LOADI    R0, 0
+    LOADI    R2, 1
 L0:
-    CMP_LE   t0, i, n
-    CJMP     t0, L1, L2
+    CMP_LE   R3, R2, 10
+    CJMP     R3, L1, L2
 L1:
-    ADD      t1, sum, i
-    MOV      sum, t1
-    ADD      t2, i, 1
-    MOV      i, t2
+    ADD      R0, R0, R2
+    ADD      R2, R2, 1
     JMP      L0
 L2:
-    PRINT    n
-    PRINT    sum
+    PRINT    R1
+    PRINT    R0
     HALT

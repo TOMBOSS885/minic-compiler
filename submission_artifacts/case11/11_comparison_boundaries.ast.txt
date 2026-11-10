@@ -1,0 +1,27 @@
+Program (5 stmts)
+├── VarDecl: int low [with init] (line 2)
+│   └── IntLiteral: 0
+├── VarDecl: int high [with init] (line 3)
+│   └── IntLiteral: 3
+├── VarDecl: bool in_range [with init] (line 4)
+│   └── BinaryExpr ('&&') -> bool
+│       ├── BinaryExpr ('<=') -> bool
+│       │   ├── Var: low -> int
+│       │   └── Var: high -> int
+│       └── BinaryExpr ('>=') -> bool
+│           ├── Var: high -> int
+│           └── IntLiteral: 3
+├── VarDecl: bool different [with init] (line 5)
+│   └── BinaryExpr ('!=') -> bool
+│       ├── Var: low -> int
+│       └── Var: high -> int
+└── IfStmt [with else] (line 7)
+    ├── BinaryExpr ('&&') -> bool
+    │   ├── Var: in_range -> bool
+    │   └── Var: different -> bool
+    ├── Block (1 stmts)
+    │   └── PrintStmt (line 8)
+    │       └── Var: high -> int
+    └── Block (1 stmts)
+        └── PrintStmt (line 10)
+            └── Var: low -> int

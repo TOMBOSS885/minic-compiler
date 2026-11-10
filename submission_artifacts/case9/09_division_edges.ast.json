@@ -1,0 +1,126 @@
+{
+  "node_type": "Program",
+  "location": "2:1",
+  "statements": [
+    {
+      "node_type": "VarDeclStmt",
+      "location": "2:1",
+      "var_type": "int",
+      "name": "first",
+      "init_expr": {
+        "node_type": "BinaryExpr",
+        "location": "2:16",
+        "inferred_type": "int",
+        "op": "/",
+        "left": {
+          "node_type": "UnaryExpr",
+          "location": "2:13",
+          "inferred_type": "int",
+          "op": "-",
+          "operand": {
+            "node_type": "IntLiteralExpr",
+            "location": "2:14",
+            "inferred_type": "int",
+            "value": 7
+          }
+        },
+        "right": {
+          "node_type": "IntLiteralExpr",
+          "location": "2:18",
+          "inferred_type": "int",
+          "value": 2
+        }
+      }
+    },
+    {
+      "node_type": "VarDeclStmt",
+      "location": "3:1",
+      "var_type": "int",
+      "name": "second",
+      "init_expr": {
+        "node_type": "BinaryExpr",
+        "location": "3:16",
+        "inferred_type": "int",
+        "op": "/",
+        "left": {
+          "node_type": "IntLiteralExpr",
+          "location": "3:14",
+          "inferred_type": "int",
+          "value": 7
+        },
+        "right": {
+          "node_type": "UnaryExpr",
+          "location": "3:18",
+          "inferred_type": "int",
+          "op": "-",
+          "operand": {
+            "node_type": "IntLiteralExpr",
+            "location": "3:19",
+            "inferred_type": "int",
+            "value": 2
+          }
+        }
+      }
+    },
+    {
+      "node_type": "VarDeclStmt",
+      "location": "4:1",
+      "var_type": "int",
+      "name": "third",
+      "init_expr": {
+        "node_type": "BinaryExpr",
+        "location": "4:18",
+        "inferred_type": "int",
+        "op": "/",
+        "left": {
+          "node_type": "UnaryExpr",
+          "location": "4:14",
+          "inferred_type": "int",
+          "op": "-",
+          "operand": {
+            "node_type": "IntLiteralExpr",
+            "location": "4:15",
+            "inferred_type": "int",
+            "value": 9
+          }
+        },
+        "right": {
+          "node_type": "IntLiteralExpr",
+          "location": "4:20",
+          "inferred_type": "int",
+          "value": 4
+        }
+      }
+    },
+    {
+      "node_type": "PrintStmt",
+      "location": "6:1",
+      "expr": {
+        "node_type": "VarExpr",
+        "location": "6:7",
+        "inferred_type": "int",
+        "name": "first"
+      }
+    },
+    {
+      "node_type": "PrintStmt",
+      "location": "7:1",
+      "expr": {
+        "node_type": "VarExpr",
+        "location": "7:7",
+        "inferred_type": "int",
+        "name": "second"
+      }
+    },
+    {
+      "node_type": "PrintStmt",
+      "location": "8:1",
+      "expr": {
+        "node_type": "VarExpr",
+        "location": "8:7",
+        "inferred_type": "int",
+        "name": "third"
+      }
+    }
+  ]
+}
