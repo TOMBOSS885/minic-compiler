@@ -1,13 +1,14 @@
 """优化调度：组合局部简化、常量传播、死代码消除和图着色寄存器分配。"""
 
 import copy
-from typing import Tuple, Dict
+from typing import Dict, Tuple
+
 from src.common.tac import TACProgram
 from src.optimizer.cfg import ControlFlowGraph
-from src.optimizer.reaching_def import ReachingDefinitionsAnalyzer
 from src.optimizer.live_variable import LiveVariableAnalyzer
-from src.optimizer.reg_allocator import InterferenceGraph, GraphColoringAllocator
 from src.optimizer.peephole import PeepholeOptimizer
+from src.optimizer.reaching_def import ReachingDefinitionsAnalyzer
+from src.optimizer.reg_allocator import GraphColoringAllocator, InterferenceGraph
 
 
 class OptimizationReport:
@@ -18,8 +19,12 @@ class OptimizationReport:
         self.num_regs = num_regs
 
     def summary(self) -> str:
-        reduction = ((self.raw_count - self.opt_count) / self.raw_count * 100) if self.raw_count else 0
-        reg_reduction = ((self.num_vars - self.num_regs) / self.num_vars * 100) if self.num_vars else 0
+        reduction = (
+            ((self.raw_count - self.opt_count) / self.raw_count * 100) if self.raw_count else 0
+        )
+        reg_reduction = (
+            ((self.num_vars - self.num_regs) / self.num_vars * 100) if self.num_vars else 0
+        )
         return (
             f"Optimization Summary:\n"
             f"  - Instructions: {self.raw_count} -> {self.opt_count} ({reduction:.1f}% reduction)\n"
@@ -28,7 +33,9 @@ class OptimizationReport:
 
 
 class Optimizer:
-    def optimize(self, tac_prog: TACProgram) -> Tuple[TACProgram, Dict[str, str], OptimizationReport]:
+    def optimize(
+        self, tac_prog: TACProgram
+    ) -> Tuple[TACProgram, Dict[str, str], OptimizationReport]:
         raw_count = len(tac_prog.instructions)
 
         # 优化会给指令添加定义点信息并改写操作数，因此在副本上进行。

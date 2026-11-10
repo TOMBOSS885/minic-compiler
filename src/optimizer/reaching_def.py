@@ -1,7 +1,8 @@
 """前向到达定义分析：计算 gen/kill 和 IN/OUT 不动点，驱动常量传播与折叠。"""
 
-from typing import Dict, Set, List, Tuple, Optional
 from dataclasses import dataclass
+from typing import Dict, List, Optional, Set, Tuple
+
 from src.common.arithmetic import trunc_div
 from src.common.tac import TACInstruction, TACOp, TACProgram
 from src.optimizer.cfg import ControlFlowGraph
@@ -31,7 +32,9 @@ class ReachingDefinitionsAnalyzer:
                     cval = None
                     if instr.op == TACOp.ASSIGN_CONST and isinstance(instr.arg1, int):
                         cval = instr.arg1
-                    d = Definition(def_id=def_id_counter, variable=var, instr=instr, constant_val=cval)
+                    d = Definition(
+                        def_id=def_id_counter, variable=var, instr=instr, constant_val=cval
+                    )
                     self.definitions[def_id_counter] = d
                     self.var_to_defs.setdefault(var, set()).add(def_id_counter)
                     # 为指令标记定义点编号
@@ -158,7 +161,11 @@ class ReachingDefinitionsAnalyzer:
             self.definitions[def_id].constant_val = value
 
     def _find_single_constant_def(self, var: str, reaching_defs: Set[int]) -> Optional[int]:
-        var_defs = [self.definitions[d] for d in reaching_defs if d in self.definitions and self.definitions[d].variable == var]
+        var_defs = [
+            self.definitions[d]
+            for d in reaching_defs
+            if d in self.definitions and self.definitions[d].variable == var
+        ]
         if not var_defs:
             return None
         # 只有全部可达定义均为同一常量时，才能安全传播

@@ -1,9 +1,10 @@
 """MiniC 词法分析测试。"""
 
 import unittest
-from src.lexer.lexer import Lexer
-from src.common.token import TokenType
+
 from src.common.errors import LexicalError
+from src.common.token import TokenType
+from src.lexer.lexer import Lexer
 
 
 class TestLexer(unittest.TestCase):
@@ -49,10 +50,18 @@ class TestLexer(unittest.TestCase):
         lexer = Lexer(code)
         tokens = lexer.tokenize()
         expected = [
-            TokenType.EQ, TokenType.NE, TokenType.LE, TokenType.GE,
-            TokenType.AND, TokenType.OR, TokenType.NOT,
-            TokenType.PLUS, TokenType.MINUS, TokenType.STAR, TokenType.SLASH,
-            TokenType.EOF
+            TokenType.EQ,
+            TokenType.NE,
+            TokenType.LE,
+            TokenType.GE,
+            TokenType.AND,
+            TokenType.OR,
+            TokenType.NOT,
+            TokenType.PLUS,
+            TokenType.MINUS,
+            TokenType.STAR,
+            TokenType.SLASH,
+            TokenType.EOF,
         ]
         self.assertEqual([t.type for t in tokens], expected)
 

@@ -1,13 +1,12 @@
 """MiniC 语法分析与 AST 展示测试。"""
 
 import unittest
-from src.lexer.lexer import Lexer
-from src.parser.parser import Parser
-from src.parser.ast_printer import ASTPrinter
-from src.common.ast_nodes import (
-    Program, VarDeclStmt, AssignStmt, WhileStmt, BinaryExpr
-)
+
+from src.common.ast_nodes import AssignStmt, BinaryExpr, Program, VarDeclStmt, WhileStmt
 from src.common.errors import SyntaxError
+from src.lexer.lexer import Lexer
+from src.parser.ast_printer import ASTPrinter
+from src.parser.parser import Parser
 
 
 class TestParser(unittest.TestCase):

@@ -1,6 +1,7 @@
 """错误诊断格式化：显示阶段、文件、行列、源码和指针，支持 ANSI 终端颜色。"""
 
 from typing import Optional
+
 from src.common.errors import CompilerError
 
 
@@ -36,7 +37,7 @@ class DiagnosticReporter:
         err: CompilerError,
         source_code: Optional[str] = None,
         filename: str = "source.mc",
-        use_color: bool = True
+        use_color: bool = True,
     ) -> str:
         red = Colors.RED if use_color else ""
         blue = Colors.BLUE if use_color else ""
@@ -57,13 +58,13 @@ class DiagnosticReporter:
             pad = max(len(str(loc.line)), 2)
 
             # 以四个字符为制表宽度计算可视列，保证指针对齐
-            prefix = line_content[:max(0, loc.column - 1)]
+            prefix = line_content[: max(0, loc.column - 1)]
             visual_col = len(prefix.expandtabs(4)) + 1
             pointer = " " * (visual_col - 1) + f"{red}{bold}^{reset}"
 
             bar_prefix = f"{blue}{' ' * pad} |{reset}"
-            num_line   = f"{blue}{loc.line:>{pad}} |{reset} {line_content.expandtabs(4)}"
-            ptr_line   = f"{blue}{' ' * pad} |{reset} {pointer}"
+            num_line = f"{blue}{loc.line:>{pad}} |{reset} {line_content.expandtabs(4)}"
+            ptr_line = f"{blue}{' ' * pad} |{reset} {pointer}"
 
             formatted = (
                 f"{title}\n"

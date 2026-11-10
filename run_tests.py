@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """测试入口：自动发现并执行 tests 目录中的单元测试与集成测试。"""
 
-import unittest
 import sys
+import unittest
 from pathlib import Path
 
 if __name__ == "__main__":

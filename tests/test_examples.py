@@ -1,8 +1,8 @@
 """按统一案例清单验证源码、输出和失败阶段，避免与界面描述各自维护。"""
 
 import json
-from pathlib import Path
 import unittest
+from pathlib import Path
 
 from src.common.errors import CompilerError
 from src.pipeline.runner import PipelineRunner

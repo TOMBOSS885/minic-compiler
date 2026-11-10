@@ -1,13 +1,14 @@
 """MiniC 控制流图、数据流优化与寄存器分配测试。"""
 
 import unittest
-from src.lexer.lexer import Lexer
-from src.parser.parser import Parser
-from src.semantic.analyzer import SemanticAnalyzer
+
+from src.codegen.code_generator import CodeGenerator
 from src.ir.ir_generator import IRGenerator
+from src.lexer.lexer import Lexer
 from src.optimizer.cfg import ControlFlowGraph
 from src.optimizer.pass_manager import Optimizer
-from src.codegen.code_generator import CodeGenerator
+from src.parser.parser import Parser
+from src.semantic.analyzer import SemanticAnalyzer
 from src.vm.virtual_machine import VirtualMachine
 
 
@@ -73,11 +74,13 @@ class TestOptimizer(unittest.TestCase):
     def test_unreferenced_label_starts_a_basic_block(self):
         from src.common.tac import TACInstruction, TACOp, TACProgram
 
-        tac = TACProgram([
-            TACInstruction(TACOp.ASSIGN_CONST, result="x", arg1=1),
-            TACInstruction(TACOp.LABEL, arg1="unused"),
-            TACInstruction(TACOp.PRINT, arg1="x"),
-        ])
+        tac = TACProgram(
+            [
+                TACInstruction(TACOp.ASSIGN_CONST, result="x", arg1=1),
+                TACInstruction(TACOp.LABEL, arg1="unused"),
+                TACInstruction(TACOp.PRINT, arg1="x"),
+            ]
+        )
         cfg = ControlFlowGraph.build(tac)
         self.assertEqual(len(cfg.blocks), 2)
 

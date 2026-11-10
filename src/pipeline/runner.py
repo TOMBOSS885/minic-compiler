@@ -9,7 +9,11 @@ from src.optimizer.cfg import ControlFlowGraph
 from src.optimizer.pass_manager import Optimizer
 from src.parser.parser import Parser
 from src.pipeline.models import (
-    PipelineFailure, PipelineResult, Stage, StageResult, StageStatus,
+    PipelineFailure,
+    PipelineResult,
+    Stage,
+    StageResult,
+    StageStatus,
 )
 from src.semantic.analyzer import SemanticAnalyzer
 from src.vm.virtual_machine import VirtualMachine
@@ -30,7 +34,7 @@ class PipelineRunner:
             result.failure = PipelineFailure(stage, error)
             result.stages[stage] = StageResult(StageStatus.FAILED, str(error))
             stages = list(Stage)
-            for next_stage in stages[stages.index(stage) + 1:]:
+            for next_stage in stages[stages.index(stage) + 1 :]:
                 result.stages[next_stage] = StageResult(detail=f"等待{stage.value}通过")
             return False
         result.stages[stage] = StageResult(StageStatus.PASSED, detail)
@@ -80,8 +84,11 @@ class PipelineRunner:
             return f"生成 {len(result.target_prog.instructions)} 条目标指令"
 
         for stage, action in (
-            (Stage.LEXER, lex), (Stage.PARSER, parse), (Stage.SEMANTIC, analyze),
-            (Stage.IR, generate_ir), (Stage.OPTIMIZER, optimize_ir),
+            (Stage.LEXER, lex),
+            (Stage.PARSER, parse),
+            (Stage.SEMANTIC, analyze),
+            (Stage.IR, generate_ir),
+            (Stage.OPTIMIZER, optimize_ir),
             (Stage.CODEGEN, generate_target),
         ):
             if not self._step(result, stage, action):
@@ -106,4 +113,3 @@ class PipelineRunner:
         self, source_code: str, filename: str = "source.mc", optimize: bool = False
     ) -> PipelineResult:
         return self.execute(self.compile(source_code, filename, optimize))
-

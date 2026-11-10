@@ -1,8 +1,9 @@
 """符号、作用域树和符号表管理。"""
 
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Any
-from src.common.errors import SourceLocation, SemanticError
+from typing import Any, Dict, List, Optional
+
+from src.common.errors import SemanticError, SourceLocation
 
 
 @dataclass

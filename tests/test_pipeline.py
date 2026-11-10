@@ -1,12 +1,12 @@
 """验证共享流水线的阶段边界、错误保留和重复调用行为。"""
 
-from contextlib import redirect_stderr
 import io
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr
+from pathlib import Path
 
 from src.pipeline.compiler import MiniCCompiler
 from src.pipeline.models import Stage, StageStatus
@@ -37,7 +37,7 @@ class TestPipeline(unittest.TestCase):
                 position = stages.index(failed_stage)
                 for stage in stages[:position]:
                     self.assertEqual(result.stages[stage].status, StageStatus.PASSED)
-                for stage in stages[position + 1:]:
+                for stage in stages[position + 1 :]:
                     self.assertEqual(result.stages[stage].status, StageStatus.PENDING)
                 if position > stages.index(Stage.PARSER):
                     self.assertIsNotNone(result.ast)
@@ -65,10 +65,14 @@ class TestPipeline(unittest.TestCase):
 
     def test_core_api_does_not_import_optional_web_dependencies(self):
         process = subprocess.run(
-            [sys.executable, "-c", (
-                "import sys; from src.pipeline.runner import PipelineRunner; "
-                "assert 'streamlit' not in sys.modules"
-            )],
+            [
+                sys.executable,
+                "-c",
+                (
+                    "import sys; from src.pipeline.runner import PipelineRunner; "
+                    "assert 'streamlit' not in sys.modules"
+                ),
+            ],
             cwd=Path(__file__).resolve().parent.parent,
             capture_output=True,
             text=True,

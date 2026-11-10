@@ -2,10 +2,21 @@
 
 import json
 from typing import List, Sequence
+
 from src.common.ast_nodes import (
-    Program, VarDeclStmt, AssignStmt, BlockStmt,
-    IfStmt, WhileStmt, PrintStmt, BinaryExpr, UnaryExpr,
-    VarExpr, IntLiteralExpr, BoolLiteralExpr, ASTNode
+    AssignStmt,
+    ASTNode,
+    BinaryExpr,
+    BlockStmt,
+    BoolLiteralExpr,
+    IfStmt,
+    IntLiteralExpr,
+    PrintStmt,
+    Program,
+    UnaryExpr,
+    VarDeclStmt,
+    VarExpr,
+    WhileStmt,
 )
 
 

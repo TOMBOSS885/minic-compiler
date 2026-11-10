@@ -1,13 +1,24 @@
 """独立语义分析：访问 AST，管理作用域、符号解析、类型和确定性初始化状态。"""
 
 from typing import List
+
 from src.common.ast_nodes import (
-    ASTVisitor, Program, VarDeclStmt, AssignStmt, BlockStmt,
-    IfStmt, WhileStmt, PrintStmt, BinaryExpr, UnaryExpr,
-    VarExpr, IntLiteralExpr, BoolLiteralExpr
+    AssignStmt,
+    ASTVisitor,
+    BinaryExpr,
+    BlockStmt,
+    BoolLiteralExpr,
+    IfStmt,
+    IntLiteralExpr,
+    PrintStmt,
+    Program,
+    UnaryExpr,
+    VarDeclStmt,
+    VarExpr,
+    WhileStmt,
 )
-from src.common.symbol import Symbol, SymbolTable
 from src.common.errors import SemanticError
+from src.common.symbol import Symbol, SymbolTable
 
 
 class SemanticAnalyzer(ASTVisitor):
@@ -43,7 +54,7 @@ class SemanticAnalyzer(ASTVisitor):
         if prev is not None:
             err = SemanticError(
                 f"Redeclaration of variable '{node.name}' in the same scope (first declared at line {prev.location.line}, col {prev.location.column})",
-                location=node.location
+                location=node.location,
             )
             self.errors.append(err)
             return
@@ -55,7 +66,7 @@ class SemanticAnalyzer(ASTVisitor):
             if init_type and init_type != node.var_type:
                 err = SemanticError(
                     f"Type mismatch in declaration of '{node.name}': cannot initialize variable of type '{node.var_type}' with expression of type '{init_type}'",
-                    location=node.init_expr.location
+                    location=node.init_expr.location,
                 )
                 self.errors.append(err)
                 return
@@ -66,7 +77,7 @@ class SemanticAnalyzer(ASTVisitor):
             type_name=node.var_type,
             scope_id=self.symbol_table.current_scope.scope_id,
             location=node.location,
-            is_initialized=is_init
+            is_initialized=is_init,
         )
         self.symbol_table.define(symbol)
         node.symbol = symbol
@@ -77,8 +88,7 @@ class SemanticAnalyzer(ASTVisitor):
         symbol = self.symbol_table.lookup(node.name)
         if not symbol:
             err = SemanticError(
-                f"Use of undeclared variable '{node.name}' in assignment",
-                location=node.location
+                f"Use of undeclared variable '{node.name}' in assignment", location=node.location
             )
             self.errors.append(err)
             return
@@ -91,7 +101,7 @@ class SemanticAnalyzer(ASTVisitor):
         if expr_type and expr_type != symbol.type_name:
             err = SemanticError(
                 f"Type mismatch: cannot assign expression of type '{expr_type}' to variable '{node.name}' of type '{symbol.type_name}'",
-                location=node.expr.location
+                location=node.expr.location,
             )
             self.errors.append(err)
             return
@@ -107,8 +117,7 @@ class SemanticAnalyzer(ASTVisitor):
         finally:
             # 退出代码块时移除局部变量的初始化状态，避免作用域泄漏。
             local_names = {
-                symbol.storage_name
-                for symbol in self.symbol_table.current_scope.symbols.values()
+                symbol.storage_name for symbol in self.symbol_table.current_scope.symbols.values()
             }
             self.initialized.difference_update(local_names)
             self.symbol_table.exit_scope()
@@ -118,7 +127,7 @@ class SemanticAnalyzer(ASTVisitor):
         if node.cond.inferred_type and node.cond.inferred_type != "bool":
             err = SemanticError(
                 f"Condition in 'if' statement must evaluate to 'bool', found '{node.cond.inferred_type}'",
-                location=node.cond.location
+                location=node.cond.location,
             )
             self.errors.append(err)
 
@@ -141,7 +150,7 @@ class SemanticAnalyzer(ASTVisitor):
         if node.cond.inferred_type and node.cond.inferred_type != "bool":
             err = SemanticError(
                 f"Condition in 'while' statement must evaluate to 'bool', found '{node.cond.inferred_type}'",
-                location=node.cond.location
+                location=node.cond.location,
             )
             self.errors.append(err)
 
@@ -169,7 +178,7 @@ class SemanticAnalyzer(ASTVisitor):
             if left_type != "int" or right_type != "int":
                 err = SemanticError(
                     f"Operator '{op}' requires 'int' operands, got '{left_type}' and '{right_type}'",
-                    location=node.location
+                    location=node.location,
                 )
                 self.errors.append(err)
                 return
@@ -180,7 +189,7 @@ class SemanticAnalyzer(ASTVisitor):
             if left_type != "int" or right_type != "int":
                 err = SemanticError(
                     f"Relational operator '{op}' requires 'int' operands, got '{left_type}' and '{right_type}'",
-                    location=node.location
+                    location=node.location,
                 )
                 self.errors.append(err)
                 return
@@ -191,7 +200,7 @@ class SemanticAnalyzer(ASTVisitor):
             if left_type != right_type:
                 err = SemanticError(
                     f"Equality operator '{op}' requires operands of the same type, got '{left_type}' and '{right_type}'",
-                    location=node.location
+                    location=node.location,
                 )
                 self.errors.append(err)
                 return
@@ -202,7 +211,7 @@ class SemanticAnalyzer(ASTVisitor):
             if left_type != "bool" or right_type != "bool":
                 err = SemanticError(
                     f"Logical operator '{op}' requires 'bool' operands, got '{left_type}' and '{right_type}'",
-                    location=node.location
+                    location=node.location,
                 )
                 self.errors.append(err)
                 return
@@ -216,13 +225,19 @@ class SemanticAnalyzer(ASTVisitor):
 
         if node.op == "-":
             if op_type != "int":
-                err = SemanticError(f"Unary operator '-' requires 'int' operand, got '{op_type}'", location=node.location)
+                err = SemanticError(
+                    f"Unary operator '-' requires 'int' operand, got '{op_type}'",
+                    location=node.location,
+                )
                 self.errors.append(err)
                 return
             node.inferred_type = "int"
         elif node.op == "!":
             if op_type != "bool":
-                err = SemanticError(f"Logical not '!' requires 'bool' operand, got '{op_type}'", location=node.location)
+                err = SemanticError(
+                    f"Logical not '!' requires 'bool' operand, got '{op_type}'",
+                    location=node.location,
+                )
                 self.errors.append(err)
                 return
             node.inferred_type = "bool"

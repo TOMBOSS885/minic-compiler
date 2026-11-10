@@ -6,6 +6,7 @@ from src.parser.ast_printer import ASTPrinter
 from src.pipeline.models import PipelineResult, Stage
 from visualizer.components import diagnostic_text, render_terminal, show_blocked
 
+
 def show_tokens(outputs: PipelineResult, source_code: str, filename: str, category: str) -> None:
     failure = outputs.failure
     if outputs.tokens is not None:
@@ -22,6 +23,7 @@ def show_tokens(outputs: PipelineResult, source_code: str, filename: str, catego
     else:
         show_blocked(Stage.LEXER, failure, source_code, filename)
 
+
 def show_ast(outputs: PipelineResult, source_code: str, filename: str, category: str) -> None:
     failure = outputs.failure
     if outputs.ast is not None:
@@ -33,6 +35,7 @@ def show_ast(outputs: PipelineResult, source_code: str, filename: str, category:
             st.json(outputs.ast.to_dict())
     else:
         show_blocked(Stage.PARSER, failure, source_code, filename)
+
 
 def show_symbols(outputs: PipelineResult, source_code: str, filename: str, category: str) -> None:
     failure = outputs.failure
@@ -66,6 +69,7 @@ def show_symbols(outputs: PipelineResult, source_code: str, filename: str, categ
     else:
         show_blocked(Stage.SEMANTIC, failure, source_code, filename)
 
+
 def show_tac(outputs: PipelineResult, source_code: str, filename: str, category: str) -> None:
     failure = outputs.failure
     if outputs.tac_raw is not None:
@@ -85,6 +89,7 @@ def show_tac(outputs: PipelineResult, source_code: str, filename: str, category:
     else:
         show_blocked(Stage.IR, failure, source_code, filename)
 
+
 def show_cfg(outputs: PipelineResult, source_code: str, filename: str, category: str) -> None:
     failure = outputs.failure
     if outputs.cfg is not None:
@@ -95,12 +100,14 @@ def show_cfg(outputs: PipelineResult, source_code: str, filename: str, category:
     else:
         show_blocked(Stage.OPTIMIZER, failure, source_code, filename)
 
+
 def show_assembly(outputs: PipelineResult, source_code: str, filename: str, category: str) -> None:
     failure = outputs.failure
     if outputs.target_prog is not None:
         st.code(outputs.target_prog.to_string(), language="assembly")
     else:
         show_blocked(Stage.CODEGEN, failure, source_code, filename)
+
 
 def show_execution(outputs: PipelineResult, source_code: str, filename: str, category: str) -> None:
     failure = outputs.failure
@@ -115,11 +122,17 @@ def show_execution(outputs: PipelineResult, source_code: str, filename: str, cat
     else:
         show_blocked(Stage.VM, failure, source_code, filename)
 
-def show_diagnostics(outputs: PipelineResult, source_code: str, filename: str, category: str) -> None:
+
+def show_diagnostics(
+    outputs: PipelineResult, source_code: str, filename: str, category: str
+) -> None:
     failure = outputs.failure
     status_rows = [
-        {"阶段": stage.value, "状态": outputs.stages[stage].status.value,
-         "说明": outputs.stages[stage].detail}
+        {
+            "阶段": stage.value,
+            "状态": outputs.stages[stage].status.value,
+            "说明": outputs.stages[stage].detail,
+        }
         for stage in Stage
     ]
     st.dataframe(status_rows, width="stretch", hide_index=True)

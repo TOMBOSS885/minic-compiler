@@ -8,8 +8,14 @@ from src.pipeline.runner import PipelineRunner
 from visualizer.cases import PROJECT_ROOT, discover_cases
 from visualizer.components import render_stage_overview
 from visualizer.views import (
-    show_assembly, show_ast, show_cfg, show_diagnostics, show_execution,
-    show_symbols, show_tac, show_tokens,
+    show_assembly,
+    show_ast,
+    show_cfg,
+    show_diagnostics,
+    show_execution,
+    show_symbols,
+    show_tac,
+    show_tokens,
 )
 
 
@@ -18,7 +24,7 @@ def main() -> None:
     st.html(Path(__file__).with_name("styles.css"))
     st.markdown(
         '<div class="minic-hero"><h1>⚡ MiniC Compiler Explorer</h1>'
-        '<p>从源码、Token、AST 到 TAC、CFG、目标代码和虚拟机执行的可视化编译流水线</p></div>',
+        "<p>从源码、Token、AST 到 TAC、CFG、目标代码和虚拟机执行的可视化编译流水线</p></div>",
         unsafe_allow_html=True,
     )
 
@@ -60,12 +66,24 @@ def main() -> None:
     render_stage_overview(outputs)
 
     view_functions = [
-        show_tokens, show_ast, show_symbols, show_tac,
-        show_cfg, show_assembly, show_execution, show_diagnostics,
+        show_tokens,
+        show_ast,
+        show_symbols,
+        show_tac,
+        show_cfg,
+        show_assembly,
+        show_execution,
+        show_diagnostics,
     ]
     labels = [
-        "1. Token 流", "2. AST 语法树", "3. 符号表", "4. 三地址码 TAC",
-        "5. 控制流图 CFG", "6. 目标代码 ASM", "7. 虚拟机执行", "8. 阶段诊断",
+        "1. Token 流",
+        "2. AST 语法树",
+        "3. 符号表",
+        "4. 三地址码 TAC",
+        "5. 控制流图 CFG",
+        "6. 目标代码 ASM",
+        "7. 虚拟机执行",
+        "8. 阶段诊断",
     ]
     for tab, view in zip(st.tabs(labels), view_functions):
         with tab:

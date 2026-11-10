@@ -1,10 +1,11 @@
 """MiniC 作用域、类型与初始化分析测试。"""
 
 import unittest
+
+from src.common.errors import SemanticError
 from src.lexer.lexer import Lexer
 from src.parser.parser import Parser
 from src.semantic.analyzer import SemanticAnalyzer
-from src.common.errors import SemanticError
 
 
 class TestSemanticAnalyzer(unittest.TestCase):

@@ -8,6 +8,7 @@ import streamlit as st
 from src.diagnostic import DiagnosticReporter
 from src.pipeline.models import PipelineFailure, PipelineResult, Stage
 
+
 def diagnostic_text(error: Exception, source_code: str, filename: str) -> str:
     """复用统一诊断器，生成带源码上下文的可读错误文本。"""
     return DiagnosticReporter.report_exception(error, source_code, filename)
@@ -35,7 +36,7 @@ def render_terminal(text: str, tone: str = "error") -> None:
         lines.append(
             '<div class="terminal-line" '
             'style="display:block;white-space:pre;min-height:1.5em">'
-            f'{escaped}</div>'
+            f"{escaped}</div>"
         )
     body = "".join(lines)
     title = "STDOUT · 程序输出" if tone == "success" else "STDERR · 错误诊断"
@@ -52,9 +53,7 @@ def render_stage_overview(outputs: PipelineResult) -> None:
     for stage in Stage:
         status = outputs.stages[stage]
         status_name = status.status.value
-        card_class = {"通过": "ok", "失败": "fail", "未执行": "pending"}.get(
-            status_name, "pending"
-        )
+        card_class = {"通过": "ok", "失败": "fail", "未执行": "pending"}.get(status_name, "pending")
         cards.append(
             f'<div class="stage-card {card_class}">'
             f'<div class="name">{html_lib.escape(stage.value)} · {html_lib.escape(status_name)}</div>'

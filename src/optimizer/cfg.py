@@ -1,7 +1,8 @@
 """基本块划分、控制流图构造及 DOT、Mermaid 导出。"""
 
-from typing import List, Dict, Set, Optional
 from dataclasses import dataclass, field
+from typing import Dict, List, Optional, Set
+
 from src.common.tac import TACInstruction, TACOp, TACProgram
 
 
@@ -73,7 +74,9 @@ class ControlFlowGraph:
         label_to_block_id: Dict[str, int] = {}
 
         for b_id, start_idx in enumerate(sorted_leaders):
-            end_idx = sorted_leaders[b_id + 1] if b_id + 1 < len(sorted_leaders) else len(instructions)
+            end_idx = (
+                sorted_leaders[b_id + 1] if b_id + 1 < len(sorted_leaders) else len(instructions)
+            )
             bb_instrs = instructions[start_idx:end_idx]
             bb = BasicBlock(block_id=b_id, instructions=bb_instrs)
             blocks.append(bb)
@@ -92,9 +95,7 @@ class ControlFlowGraph:
 
             if term.op == TACOp.CJMP:
                 t_bid = (
-                    label_to_block_id.get(term.label_true)
-                    if term.label_true is not None
-                    else None
+                    label_to_block_id.get(term.label_true) if term.label_true is not None else None
                 )
                 f_bid = (
                     label_to_block_id.get(term.label_false)
@@ -150,7 +151,9 @@ class ControlFlowGraph:
         """将控制流图导出为 Graphviz DOT 文本。"""
         dot_lines = ["digraph CFG {", '    node [shape=box, fontname="Courier"];']
         for bb in self.blocks:
-            label_content = f"BB{bb.block_id}:\\n" + "\\n".join(str(i).replace('"', '\\"') for i in bb.instructions)
+            label_content = f"BB{bb.block_id}:\\n" + "\\n".join(
+                str(i).replace('"', '\\"') for i in bb.instructions
+            )
             dot_lines.append(f'    B{bb.block_id} [label="{label_content}"];')
 
         for bb in self.blocks:

@@ -14,13 +14,17 @@ class SourceLocation:
 
 
 class CompilerError(Exception):
-    def __init__(self, message: str, location: Optional[SourceLocation] = None, stage: str = "Compile"):
+    def __init__(
+        self, message: str, location: Optional[SourceLocation] = None, stage: str = "Compile"
+    ):
         super().__init__(message)
         self.message = message
         self.location = location
         self.stage = stage
 
-    def format_diagnostic(self, source_code: Optional[str] = None, filename: str = "source.mc") -> str:
+    def format_diagnostic(
+        self, source_code: Optional[str] = None, filename: str = "source.mc"
+    ) -> str:
         """保留历史调用方式，格式化规则统一维护在诊断模块中。"""
         # 延迟导入可避免错误定义模块与诊断展示模块相互导入。
         from src.diagnostic import DiagnosticReporter

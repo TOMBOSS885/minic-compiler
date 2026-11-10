@@ -1,19 +1,34 @@
 """词法分析器：逐字符扫描，维护行列位置，跳过注释并检测非法字符或单词。"""
 
 from typing import List
-from src.common.token import Token, TokenType, KEYWORDS
-from src.common.errors import SourceLocation, LexicalError
 
+from src.common.errors import LexicalError, SourceLocation
+from src.common.token import KEYWORDS, Token, TokenType
 
 # 仅把符号类 Token 放入映射；扫描时先匹配双字符，遵循最长匹配规则。
 SYMBOLS = {
     token.value: token
     for token in (
-        TokenType.PLUS, TokenType.MINUS, TokenType.STAR, TokenType.SLASH,
-        TokenType.LT, TokenType.GT, TokenType.LE, TokenType.GE, TokenType.EQ,
-        TokenType.NE, TokenType.AND, TokenType.OR, TokenType.NOT, TokenType.ASSIGN,
-        TokenType.SEMICOLON, TokenType.COMMA, TokenType.LPAREN, TokenType.RPAREN,
-        TokenType.LBRACE, TokenType.RBRACE,
+        TokenType.PLUS,
+        TokenType.MINUS,
+        TokenType.STAR,
+        TokenType.SLASH,
+        TokenType.LT,
+        TokenType.GT,
+        TokenType.LE,
+        TokenType.GE,
+        TokenType.EQ,
+        TokenType.NE,
+        TokenType.AND,
+        TokenType.OR,
+        TokenType.NOT,
+        TokenType.ASSIGN,
+        TokenType.SEMICOLON,
+        TokenType.COMMA,
+        TokenType.LPAREN,
+        TokenType.RPAREN,
+        TokenType.LBRACE,
+        TokenType.RBRACE,
     )
 }
 
@@ -65,7 +80,9 @@ class Lexer:
                         break
                     self._advance()
                 if not closed:
-                    raise LexicalError("Unterminated multi-line comment '/* ... */'", location=start_loc)
+                    raise LexicalError(
+                        "Unterminated multi-line comment '/* ... */'", location=start_loc
+                    )
             else:
                 break
 
@@ -107,9 +124,7 @@ class Lexer:
                     num_chars.append(self._advance())
 
                 # 数字后紧接标识符字符时，整体判为非法数字串，在词法阶段报告。
-                if self.pos < self.length and (
-                    self._peek().isalpha() or self._peek() == "_"
-                ):
+                if self.pos < self.length and (self._peek().isalpha() or self._peek() == "_"):
                     malformed = "".join(num_chars)
                     while self.pos < self.length and (
                         self._peek().isalnum() or self._peek() == "_"
@@ -124,7 +139,9 @@ class Lexer:
                 try:
                     num_val = int(literal)
                 except ValueError as error:
-                    raise LexicalError(f"Invalid numeric literal '{literal}'", location=loc) from error
+                    raise LexicalError(
+                        f"Invalid numeric literal '{literal}'", location=loc
+                    ) from error
                 tokens.append(Token(TokenType.INT_CONST, num_val, loc))
                 continue
 

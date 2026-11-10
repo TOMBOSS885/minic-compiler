@@ -67,4 +67,3 @@ class PipelineResult:
     def active_tac(self) -> TACProgram | None:
         """显式判断 None，空 TAC 仍然是合法的编译结果。"""
         return self.tac_opt if self.tac_opt is not None else self.tac_raw
-

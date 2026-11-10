@@ -1,9 +1,9 @@
-"""MiniC """
+"""在已安装 Streamlit 时验证工作台的表格、案例切换和多行彩色诊断。"""
 
 import importlib.util
+import unittest
 from html.parser import HTMLParser
 from pathlib import Path
-import unittest
 
 
 class TerminalLines(HTMLParser):
@@ -68,7 +68,9 @@ class TestVisualizer(unittest.TestCase):
             ("err_14_", "虚拟机执行"),
         ):
             with self.subTest(case=case):
-                label = next(option for option in app.sidebar.selectbox[0].options if case in option)
+                label = next(
+                    option for option in app.sidebar.selectbox[0].options if case in option
+                )
                 app.sidebar.selectbox[0].set_value(label).run()
                 self.assertFalse(app.exception)
                 self.assertIn(stage, app.error[0].value)

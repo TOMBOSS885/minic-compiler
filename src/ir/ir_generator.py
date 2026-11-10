@@ -1,10 +1,22 @@
 """中间代码生成器：独立遍历 AST，生成表达式临时量、赋值、Label、Cjmp、Jmp 和 print 指令。"""
 
 from typing import List
+
 from src.common.ast_nodes import (
-    ASTVisitor, Expr, Program, VarDeclStmt, AssignStmt, BlockStmt,
-    IfStmt, WhileStmt, PrintStmt, BinaryExpr, UnaryExpr,
-    VarExpr, IntLiteralExpr, BoolLiteralExpr
+    AssignStmt,
+    ASTVisitor,
+    BinaryExpr,
+    BlockStmt,
+    BoolLiteralExpr,
+    Expr,
+    IfStmt,
+    IntLiteralExpr,
+    PrintStmt,
+    Program,
+    UnaryExpr,
+    VarDeclStmt,
+    VarExpr,
+    WhileStmt,
 )
 from src.common.tac import TACInstruction, TACOp, TACProgram
 
@@ -73,12 +85,11 @@ class IRGenerator(ASTVisitor):
 
         if node.else_branch:
             label_else = self.new_label()
-            self.emit(TACInstruction(
-                op=TACOp.CJMP,
-                result=cond_res,
-                label_true=label_then,
-                label_false=label_else
-            ))
+            self.emit(
+                TACInstruction(
+                    op=TACOp.CJMP, result=cond_res, label_true=label_then, label_false=label_else
+                )
+            )
             self.emit(TACInstruction(op=TACOp.LABEL, arg1=label_then))
             node.then_branch.accept(self)
             self.emit(TACInstruction(op=TACOp.JMP, arg1=label_end))
@@ -87,12 +98,11 @@ class IRGenerator(ASTVisitor):
             node.else_branch.accept(self)
             self.emit(TACInstruction(op=TACOp.LABEL, arg1=label_end))
         else:
-            self.emit(TACInstruction(
-                op=TACOp.CJMP,
-                result=cond_res,
-                label_true=label_then,
-                label_false=label_end
-            ))
+            self.emit(
+                TACInstruction(
+                    op=TACOp.CJMP, result=cond_res, label_true=label_then, label_false=label_end
+                )
+            )
             self.emit(TACInstruction(op=TACOp.LABEL, arg1=label_then))
             node.then_branch.accept(self)
             self.emit(TACInstruction(op=TACOp.LABEL, arg1=label_end))
@@ -104,12 +114,11 @@ class IRGenerator(ASTVisitor):
 
         self.emit(TACInstruction(op=TACOp.LABEL, arg1=label_start))
         cond_res = node.cond.accept(self)
-        self.emit(TACInstruction(
-            op=TACOp.CJMP,
-            result=cond_res,
-            label_true=label_body,
-            label_false=label_exit
-        ))
+        self.emit(
+            TACInstruction(
+                op=TACOp.CJMP, result=cond_res, label_true=label_body, label_false=label_exit
+            )
+        )
         self.emit(TACInstruction(op=TACOp.LABEL, arg1=label_body))
         node.body.accept(self)
         self.emit(TACInstruction(op=TACOp.JMP, arg1=label_start))
@@ -123,24 +132,17 @@ class IRGenerator(ASTVisitor):
         left_res = node.left.accept(self)
         right_res = node.right.accept(self)
         temp = self.new_temp()
-        self.emit(TACInstruction(
-            op=TACOp.BINARY,
-            result=temp,
-            arg1=left_res,
-            arg2=right_res,
-            operator=node.op
-        ))
+        self.emit(
+            TACInstruction(
+                op=TACOp.BINARY, result=temp, arg1=left_res, arg2=right_res, operator=node.op
+            )
+        )
         return temp
 
     def visit_unary(self, node: UnaryExpr) -> str:
         operand_res = node.operand.accept(self)
         temp = self.new_temp()
-        self.emit(TACInstruction(
-            op=TACOp.UNARY,
-            result=temp,
-            arg1=operand_res,
-            operator=node.op
-        ))
+        self.emit(TACInstruction(op=TACOp.UNARY, result=temp, arg1=operand_res, operator=node.op))
         return temp
 
     def visit_var(self, node: VarExpr) -> str:

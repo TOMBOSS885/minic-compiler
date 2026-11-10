@@ -1,9 +1,10 @@
 """寄存器式虚拟机：预解码指令和标签，使用整数寄存器索引解释执行目标代码。"""
 
-from typing import Dict, List, Any, Tuple
 from dataclasses import dataclass
-from src.common.arithmetic import trunc_div
+from typing import Any, Dict, List, Tuple
+
 from src.codegen.target_instr import TargetProgram
+from src.common.arithmetic import trunc_div
 
 
 @dataclass
@@ -38,12 +39,27 @@ OP_LABEL = 19
 OP_PRINT = 20
 
 OPCODE_MAP = {
-    "HALT": OP_HALT, "LOADI": OP_LOADI, "MOV": OP_MOV,
-    "ADD": OP_ADD, "SUB": OP_SUB, "MUL": OP_MUL, "DIV": OP_DIV,
-    "CMP_LT": OP_CMP_LT, "CMP_LE": OP_CMP_LE, "CMP_GT": OP_CMP_GT, "CMP_GE": OP_CMP_GE,
-    "CMP_EQ": OP_CMP_EQ, "CMP_NE": OP_CMP_NE,
-    "NOT": OP_NOT, "NEG": OP_NEG, "AND": OP_AND, "OR": OP_OR,
-    "CJMP": OP_CJMP, "JMP": OP_JMP, "LABEL": OP_LABEL, "PRINT": OP_PRINT,
+    "HALT": OP_HALT,
+    "LOADI": OP_LOADI,
+    "MOV": OP_MOV,
+    "ADD": OP_ADD,
+    "SUB": OP_SUB,
+    "MUL": OP_MUL,
+    "DIV": OP_DIV,
+    "CMP_LT": OP_CMP_LT,
+    "CMP_LE": OP_CMP_LE,
+    "CMP_GT": OP_CMP_GT,
+    "CMP_GE": OP_CMP_GE,
+    "CMP_EQ": OP_CMP_EQ,
+    "CMP_NE": OP_CMP_NE,
+    "NOT": OP_NOT,
+    "NEG": OP_NEG,
+    "AND": OP_AND,
+    "OR": OP_OR,
+    "CJMP": OP_CJMP,
+    "JMP": OP_JMP,
+    "LABEL": OP_LABEL,
+    "PRINT": OP_PRINT,
 }
 
 
@@ -86,7 +102,9 @@ class VirtualMachine:
             reg_to_id[s] = len(reg_to_id)
         return reg_to_id[s], True
 
-    def _compile_to_bytecode(self, program: TargetProgram) -> Tuple[List[DecodedInstruction], Dict[int, str], int]:
+    def _compile_to_bytecode(
+        self, program: TargetProgram
+    ) -> Tuple[List[DecodedInstruction], Dict[int, str], int]:
         reg_to_id: Dict[str, int] = {}
         label_to_pc: Dict[str, int] = {}
         instructions = program.instructions
@@ -123,8 +141,20 @@ class VirtualMachine:
                 a1_val = int(instr.arg2)
             elif op_code == OP_MOV:
                 a1_val, a1_is_reg = self._parse_const_or_reg(instr.arg2, reg_to_id)
-            elif op_code in (OP_ADD, OP_SUB, OP_MUL, OP_DIV, OP_CMP_LT, OP_CMP_LE,
-                             OP_CMP_GT, OP_CMP_GE, OP_CMP_EQ, OP_CMP_NE, OP_AND, OP_OR):
+            elif op_code in (
+                OP_ADD,
+                OP_SUB,
+                OP_MUL,
+                OP_DIV,
+                OP_CMP_LT,
+                OP_CMP_LE,
+                OP_CMP_GT,
+                OP_CMP_GE,
+                OP_CMP_EQ,
+                OP_CMP_NE,
+                OP_AND,
+                OP_OR,
+            ):
                 a1_val, a1_is_reg = self._parse_const_or_reg(instr.arg2, reg_to_id)
                 a2_val, a2_is_reg = self._parse_const_or_reg(instr.arg3, reg_to_id)
             elif op_code in (OP_NOT, OP_NEG):
@@ -148,16 +178,18 @@ class VirtualMachine:
             elif op_code == OP_PRINT:
                 a1_val, a1_is_reg = self._parse_const_or_reg(instr.arg1, reg_to_id)
 
-            decoded.append(DecodedInstruction(
-                op=op_code,
-                dest=dest_id,
-                arg1_val=a1_val,
-                arg1_is_reg=a1_is_reg,
-                arg2_val=a2_val,
-                arg2_is_reg=a2_is_reg,
-                target_pc1=t_pc1,
-                target_pc2=t_pc2
-            ))
+            decoded.append(
+                DecodedInstruction(
+                    op=op_code,
+                    dest=dest_id,
+                    arg1_val=a1_val,
+                    arg1_is_reg=a1_is_reg,
+                    arg2_val=a2_val,
+                    arg2_is_reg=a2_is_reg,
+                    target_pc1=t_pc1,
+                    target_pc2=t_pc2,
+                )
+            )
 
         id_to_reg = {v: k for k, v in reg_to_id.items()}
         return decoded, id_to_reg, len(reg_to_id)
@@ -294,7 +326,9 @@ class VirtualMachine:
                 raise RuntimeError(f"Unknown target instruction opcode: {op}")
 
         if not halted and pc < n_instr and self.cycles >= max_cyc:
-            raise TimeoutError("Execution exceeded maximum instruction limit (infinite loop detected)")
+            raise TimeoutError(
+                "Execution exceeded maximum instruction limit (infinite loop detected)"
+            )
 
         # 把寄存器数组恢复为便于查看的名称到数值映射
         final_registers = {id_to_reg[i]: regs[i] for i in range(num_regs)}
@@ -304,5 +338,5 @@ class VirtualMachine:
             stdout="\n".join(self.output_buffer),
             registers=final_registers,
             cycles=self.cycles,
-            halted_normally=halted
+            halted_normally=halted,
         )

@@ -1,13 +1,14 @@
 """MiniC 目标代码与虚拟机集成测试。"""
 
 import unittest
-from src.lexer.lexer import Lexer
-from src.parser.parser import Parser
-from src.semantic.analyzer import SemanticAnalyzer
-from src.ir.ir_generator import IRGenerator
+
 from src.codegen.code_generator import CodeGenerator
 from src.codegen.target_instr import TargetInstruction, TargetProgram
 from src.common.tac import TACInstruction, TACOp, TACProgram
+from src.ir.ir_generator import IRGenerator
+from src.lexer.lexer import Lexer
+from src.parser.parser import Parser
+from src.semantic.analyzer import SemanticAnalyzer
 from src.vm.virtual_machine import VirtualMachine
 
 
@@ -77,9 +78,7 @@ class TestBackend(unittest.TestCase):
         self.assertEqual(res.stdout.splitlines(), ["5", "10"])
 
     def test_backend_rejects_unknown_tac_operator(self):
-        tac = TACProgram([
-            TACInstruction(TACOp.BINARY, result="t0", arg1=1, arg2=2, operator="??")
-        ])
+        tac = TACProgram([TACInstruction(TACOp.BINARY, result="t0", arg1=1, arg2=2, operator="??")])
         with self.assertRaises(ValueError):
             CodeGenerator().generate(tac)
 
@@ -110,9 +109,7 @@ class TestBackend(unittest.TestCase):
         self.assertEqual(result.vm_result.stdout, "2")
 
     def test_halt_at_exact_instruction_limit_is_successful(self):
-        result = VirtualMachine(max_instructions=1).run(
-            TargetProgram([TargetInstruction("HALT")])
-        )
+        result = VirtualMachine(max_instructions=1).run(TargetProgram([TargetInstruction("HALT")]))
         self.assertTrue(result.halted_normally)
         self.assertEqual(result.cycles, 1)
 

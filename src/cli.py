@@ -5,9 +5,10 @@ import os
 import sys
 from typing import Optional
 
-from src.pipeline.compiler import MiniCCompiler
-from src.parser.ast_printer import ASTPrinter
 from src.diagnostic import DiagnosticReporter
+from src.parser.ast_printer import ASTPrinter
+from src.pipeline.compiler import MiniCCompiler
+
 
 def execute_for_cli(compiler: MiniCCompiler) -> tuple[bool, Optional[str]]:
     """执行虚拟机，将运行时错误转换为简洁的命令行诊断。"""
@@ -20,18 +21,28 @@ def execute_for_cli(compiler: MiniCCompiler) -> tuple[bool, Optional[str]]:
         )
         return False, None
 
+
 def main():
     parser = argparse.ArgumentParser(description="MiniC Compiler & Pipeline Explorer")
     parser.add_argument("source_file", help="Path to MiniC source file (*.mc)")
-    parser.add_argument("-O", "--optimize", action="store_true", help="Enable dataflow optimizations & graph coloring register allocation")
+    parser.add_argument(
+        "-O",
+        "--optimize",
+        action="store_true",
+        help="Enable dataflow optimizations & graph coloring register allocation",
+    )
     parser.add_argument("--emit-tokens", action="store_true", help="Print token stream")
     parser.add_argument("--emit-ast", action="store_true", help="Print AST text tree")
     parser.add_argument("--emit-symtab", action="store_true", help="Print symbol table")
     parser.add_argument("--emit-tac", action="store_true", help="Print Three-Address Code")
     parser.add_argument("--emit-asm", action="store_true", help="Print Target Assembly")
     parser.add_argument("--run", action="store_true", help="Execute on Virtual Machine")
-    parser.add_argument("--all", action="store_true", help="Print all intermediate stages and execute")
-    parser.add_argument("--export-dir", type=str, default=None, help="Directory to export all artifacts")
+    parser.add_argument(
+        "--all", action="store_true", help="Print all intermediate stages and execute"
+    )
+    parser.add_argument(
+        "--export-dir", type=str, default=None, help="Directory to export all artifacts"
+    )
 
     args = parser.parse_args()
 
@@ -109,4 +120,3 @@ def main():
                 sys.exit(1)
         compiler.export_artifacts(args.export_dir, base_name)
         print(f"\n[OK] Artifacts successfully exported to: {args.export_dir}")
-

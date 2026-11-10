@@ -1,11 +1,10 @@
 """从真实命令行验证入口、退出码与导出文件，避免仅测试内部接口。"""
 
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
-
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -26,8 +25,16 @@ class TestCLI(unittest.TestCase):
             result = self.run_cli(source, "-O", "--export-dir", directory)
             self.assertEqual(result.returncode, 0, result.stderr)
             expected = {
-                ".token", ".ast.txt", ".ast.json", ".ast.dot", ".symbols.txt",
-                ".tac", ".opt.tac", ".cfg.dot", ".asm", ".result.txt",
+                ".token",
+                ".ast.txt",
+                ".ast.json",
+                ".ast.dot",
+                ".symbols.txt",
+                ".tac",
+                ".opt.tac",
+                ".cfg.dot",
+                ".asm",
+                ".result.txt",
             }
             for suffix in expected:
                 artifact = Path(directory) / f"{source.stem}{suffix}"

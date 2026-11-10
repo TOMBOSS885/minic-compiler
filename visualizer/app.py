@@ -1,7 +1,7 @@
 """Streamlit 启动入口，兼容在任意工作目录执行原启动命令。"""
 
-from pathlib import Path
 import sys
+from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:

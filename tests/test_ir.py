@@ -1,11 +1,12 @@
 """MiniC 中间代码生成测试。"""
 
 import unittest
+
+from src.common.tac import TACOp
+from src.ir.ir_generator import IRGenerator
 from src.lexer.lexer import Lexer
 from src.parser.parser import Parser
 from src.semantic.analyzer import SemanticAnalyzer
-from src.ir.ir_generator import IRGenerator
-from src.common.tac import TACOp
 
 
 class TestIRGenerator(unittest.TestCase):

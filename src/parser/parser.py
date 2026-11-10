@@ -1,13 +1,25 @@
 """递归下降语法分析：按运算符优先级构建 AST，并定位语法错误。"""
 
 from typing import List, Optional
-from src.common.token import Token, TokenType
-from src.common.errors import SourceLocation, SyntaxError
+
 from src.common.ast_nodes import (
-    Program, Stmt, Expr, VarDeclStmt, AssignStmt, BlockStmt,
-    IfStmt, WhileStmt, PrintStmt, BinaryExpr, UnaryExpr,
-    VarExpr, IntLiteralExpr, BoolLiteralExpr
+    AssignStmt,
+    BinaryExpr,
+    BlockStmt,
+    BoolLiteralExpr,
+    Expr,
+    IfStmt,
+    IntLiteralExpr,
+    PrintStmt,
+    Program,
+    Stmt,
+    UnaryExpr,
+    VarDeclStmt,
+    VarExpr,
+    WhileStmt,
 )
+from src.common.errors import SourceLocation, SyntaxError
+from src.common.token import Token, TokenType
 
 
 class Parser:
@@ -54,7 +66,9 @@ class Parser:
         if self._check(expected_type):
             return self._advance()
         tok = self._peek()
-        raise SyntaxError(f"{error_msg} (got '{tok.value}' [{tok.type.name}])", location=tok.location)
+        raise SyntaxError(
+            f"{error_msg} (got '{tok.value}' [{tok.type.name}])", location=tok.location
+        )
 
     def _consume_semicolon(self, error_msg: str) -> Token:
         if self._check(TokenType.SEMICOLON):
@@ -62,17 +76,18 @@ class Parser:
         tok = self._peek()
         prev = self._previous()
         # 下一个 Token 在后续行或文件末尾时，将缺失分号定位到上一语句末尾。
-        if prev is not None and (tok.location.line > prev.location.line or tok.type == TokenType.EOF):
+        if prev is not None and (
+            tok.location.line > prev.location.line or tok.type == TokenType.EOF
+        ):
             end_col = prev.location.column + len(str(prev.value))
             err_loc = SourceLocation(prev.location.line, end_col)
             raise SyntaxError(
                 f"{error_msg} (missing ';' at end of line {prev.location.line}, before '{tok.value}')",
-                location=err_loc
+                location=err_loc,
             )
         else:
             raise SyntaxError(
-                f"{error_msg} (missing ';' before '{tok.value}')",
-                location=tok.location
+                f"{error_msg} (missing ';' before '{tok.value}')", location=tok.location
             )
 
     # 语法分析入口
@@ -121,7 +136,7 @@ class Parser:
         # 当前 Token 无法开始合法语句
         raise SyntaxError(
             f"Expected statement or declaration, found '{tok.value}' [{tok.type.name}]",
-            location=tok.location
+            location=tok.location,
         )
 
     def _parse_var_decl(self) -> VarDeclStmt:
@@ -225,8 +240,12 @@ class Parser:
 
     def _parse_relational(self) -> Expr:
         expr = self._parse_additive()
-        while self._check(TokenType.LT) or self._check(TokenType.LE) or \
-              self._check(TokenType.GT) or self._check(TokenType.GE):
+        while (
+            self._check(TokenType.LT)
+            or self._check(TokenType.LE)
+            or self._check(TokenType.GT)
+            or self._check(TokenType.GE)
+        ):
             op_tok = self._advance()
             right = self._parse_additive()
             expr = BinaryExpr(op_tok.value, expr, right, op_tok.location)
@@ -276,6 +295,5 @@ class Parser:
             return expr
 
         raise SyntaxError(
-            f"Expected expression, got '{tok.value}' [{tok.type.name}]",
-            location=tok.location
+            f"Expected expression, got '{tok.value}' [{tok.type.name}]", location=tok.location
         )

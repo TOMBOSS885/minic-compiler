@@ -1,16 +1,26 @@
 """目标代码生成器：将 TAC 映射为寄存器式虚拟机指令，并支持寄存器分配表。"""
 
 from typing import Dict, Optional
-from src.common.tac import Operand, TACOp, TACProgram
+
 from src.codegen.target_instr import TargetInstruction, TargetProgram
+from src.common.tac import Operand, TACOp, TACProgram
 from src.optimizer.peephole import PeepholeOptimizer
 
 
 class CodeGenerator:
     _BINARY_MNEMONICS = {
-        "+": "ADD", "-": "SUB", "*": "MUL", "/": "DIV",
-        "<": "CMP_LT", "<=": "CMP_LE", ">": "CMP_GT", ">=": "CMP_GE",
-        "==": "CMP_EQ", "!=": "CMP_NE", "&&": "AND", "||": "OR",
+        "+": "ADD",
+        "-": "SUB",
+        "*": "MUL",
+        "/": "DIV",
+        "<": "CMP_LT",
+        "<=": "CMP_LE",
+        ">": "CMP_GT",
+        ">=": "CMP_GE",
+        "==": "CMP_EQ",
+        "!=": "CMP_NE",
+        "&&": "AND",
+        "||": "OR",
     }
     _UNARY_MNEMONICS = {"-": "NEG", "!": "NOT"}
 

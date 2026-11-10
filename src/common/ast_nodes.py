@@ -1,8 +1,8 @@
 """MiniC 抽象语法树节点定义和访问者接口。"""
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING
-from typing import List, Optional, Any, Dict
+from typing import TYPE_CHECKING, Any, Dict, List, Optional
+
 from src.common.errors import SourceLocation
 
 if TYPE_CHECKING:
@@ -50,7 +50,9 @@ class Program(ASTNode):
 
 
 class VarDeclStmt(Stmt):
-    def __init__(self, var_type: str, name: str, init_expr: Optional[Expr], location: SourceLocation):
+    def __init__(
+        self, var_type: str, name: str, init_expr: Optional[Expr], location: SourceLocation
+    ):
         super().__init__(location)
         self.var_type = var_type
         self.name = name
@@ -106,7 +108,9 @@ class BlockStmt(Stmt):
 
 
 class IfStmt(Stmt):
-    def __init__(self, cond: Expr, then_branch: Stmt, else_branch: Optional[Stmt], location: SourceLocation):
+    def __init__(
+        self, cond: Expr, then_branch: Stmt, else_branch: Optional[Stmt], location: SourceLocation
+    ):
         super().__init__(location)
         self.cond = cond
         self.then_branch = then_branch
@@ -255,26 +259,49 @@ class BoolLiteralExpr(Expr):
 
 class ASTVisitor(ABC):
     @abstractmethod
-    def visit_program(self, node: Program) -> Any: pass
+    def visit_program(self, node: Program) -> Any:
+        pass
+
     @abstractmethod
-    def visit_var_decl(self, node: VarDeclStmt) -> Any: pass
+    def visit_var_decl(self, node: VarDeclStmt) -> Any:
+        pass
+
     @abstractmethod
-    def visit_assign(self, node: AssignStmt) -> Any: pass
+    def visit_assign(self, node: AssignStmt) -> Any:
+        pass
+
     @abstractmethod
-    def visit_block(self, node: BlockStmt) -> Any: pass
+    def visit_block(self, node: BlockStmt) -> Any:
+        pass
+
     @abstractmethod
-    def visit_if(self, node: IfStmt) -> Any: pass
+    def visit_if(self, node: IfStmt) -> Any:
+        pass
+
     @abstractmethod
-    def visit_while(self, node: WhileStmt) -> Any: pass
+    def visit_while(self, node: WhileStmt) -> Any:
+        pass
+
     @abstractmethod
-    def visit_print(self, node: PrintStmt) -> Any: pass
+    def visit_print(self, node: PrintStmt) -> Any:
+        pass
+
     @abstractmethod
-    def visit_binary(self, node: BinaryExpr) -> Any: pass
+    def visit_binary(self, node: BinaryExpr) -> Any:
+        pass
+
     @abstractmethod
-    def visit_unary(self, node: UnaryExpr) -> Any: pass
+    def visit_unary(self, node: UnaryExpr) -> Any:
+        pass
+
     @abstractmethod
-    def visit_var(self, node: VarExpr) -> Any: pass
+    def visit_var(self, node: VarExpr) -> Any:
+        pass
+
     @abstractmethod
-    def visit_int_literal(self, node: IntLiteralExpr) -> Any: pass
+    def visit_int_literal(self, node: IntLiteralExpr) -> Any:
+        pass
+
     @abstractmethod
-    def visit_bool_literal(self, node: BoolLiteralExpr) -> Any: pass
+    def visit_bool_literal(self, node: BoolLiteralExpr) -> Any:
+        pass

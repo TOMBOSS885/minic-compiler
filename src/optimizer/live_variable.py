@@ -1,6 +1,7 @@
 """后向活跃变量分析：通过不动点迭代计算语句与基本块的存活集合，并消除死代码。"""
 
-from typing import Dict, Set, List, Tuple
+from typing import Dict, List, Set, Tuple
+
 from src.common.tac import TACInstruction, TACOp, TACProgram
 from src.optimizer.cfg import ControlFlowGraph
 
@@ -91,9 +92,7 @@ class LiveVariableAnalyzer:
                 defined
                 and (defined not in out_vars)
                 and not instr.may_trap()
-                and instr.op in (
-                TACOp.ASSIGN_CONST, TACOp.ASSIGN_VAR, TACOp.BINARY, TACOp.UNARY
-                )
+                and instr.op in (TACOp.ASSIGN_CONST, TACOp.ASSIGN_VAR, TACOp.BINARY, TACOp.UNARY)
             ):
                 # 删除无用赋值
                 continue

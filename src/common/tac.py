@@ -1,8 +1,8 @@
 """三地址码定义：常量赋值、数据移动、二元和一元运算、条件跳转、无条件跳转、标号及输出。"""
 
-from enum import Enum
 from dataclasses import dataclass
-from typing import Optional, List, Set, Union
+from enum import Enum
+from typing import List, Optional, Set, Union
 
 # 字符串表示变量或标号，整数表示立即数；不把整数常量加入活跃变量集合。
 Operand = Union[str, int]
@@ -10,13 +10,13 @@ Operand = Union[str, int]
 
 class TACOp(Enum):
     ASSIGN_CONST = "ASSIGN_CONST"  # 示例：x = n
-    ASSIGN_VAR = "ASSIGN_VAR"      # 示例：x = y
-    BINARY = "BINARY"              # 示例：x = y op z
-    UNARY = "UNARY"                # 示例：x = op y
-    CJMP = "CJMP"                  # 条件跳转：按真假转向两个标号
-    JMP = "JMP"                    # 无条件跳转
-    LABEL = "LABEL"                # 标号定义
-    PRINT = "PRINT"                # 扩展输出指令
+    ASSIGN_VAR = "ASSIGN_VAR"  # 示例：x = y
+    BINARY = "BINARY"  # 示例：x = y op z
+    UNARY = "UNARY"  # 示例：x = op y
+    CJMP = "CJMP"  # 条件跳转：按真假转向两个标号
+    JMP = "JMP"  # 无条件跳转
+    LABEL = "LABEL"  # 标号定义
+    PRINT = "PRINT"  # 扩展输出指令
 
 
 @dataclass

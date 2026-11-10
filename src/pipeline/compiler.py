@@ -2,25 +2,23 @@
 
 import sys
 
-from src.diagnostic import DiagnosticReporter
 from src.codegen.target_instr import TargetProgram
 from src.common.ast_nodes import Program
 from src.common.symbol import SymbolTable
 from src.common.tac import TACProgram
 from src.common.token import Token
+from src.diagnostic import DiagnosticReporter
 from src.optimizer.pass_manager import OptimizationReport
-from src.vm.virtual_machine import ExecutionResult
 from src.pipeline.artifacts import export_artifacts
 from src.pipeline.models import PipelineResult
 from src.pipeline.runner import PipelineRunner
+from src.vm.virtual_machine import ExecutionResult
 
 
 class MiniCCompiler:
     """面向脚本调用的门面，保留 compile、execute 和 export_artifacts 接口。"""
 
-    def __init__(
-        self, source_code: str, optimize: bool = False, filename: str = "source.mc"
-    ):
+    def __init__(self, source_code: str, optimize: bool = False, filename: str = "source.mc"):
         self.source_code = source_code
         self.optimize = optimize
         self.filename = filename
@@ -86,4 +84,3 @@ class MiniCCompiler:
     @property
     def vm_result(self) -> ExecutionResult | None:
         return self.result.vm_result
-

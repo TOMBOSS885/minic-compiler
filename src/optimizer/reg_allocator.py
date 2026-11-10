@@ -1,8 +1,9 @@
 """构造变量干扰图，并使用 Kempe 启发式算法分配寄存器。"""
 
-from typing import Dict, Set, List, Optional
-from src.optimizer.live_variable import LiveVariableAnalyzer
+from typing import Dict, List, Optional, Set
+
 from src.optimizer.cfg import ControlFlowGraph
+from src.optimizer.live_variable import LiveVariableAnalyzer
 
 
 class InterferenceGraph:
@@ -61,7 +62,9 @@ class InterferenceGraph:
             if colors and node in colors:
                 reg_name = colors[node]
                 # 根据寄存器编号选择节点颜色
-                reg_idx = int(reg_name[1:]) if reg_name.startswith("R") and reg_name[1:].isdigit() else 0
+                reg_idx = (
+                    int(reg_name[1:]) if reg_name.startswith("R") and reg_name[1:].isdigit() else 0
+                )
                 bg = color_palette[reg_idx % len(color_palette)]
                 col_attr = f', fillcolor="{bg}", label="{node} ({reg_name})"'
             else:

@@ -1,7 +1,7 @@
 """目标指令与目标程序的数据结构及汇编文本输出。"""
 
 from dataclasses import dataclass
-from typing import Optional, List, Any
+from typing import Any, List, Optional
 
 
 @dataclass

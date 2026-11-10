@@ -1,0 +1,17 @@
+# 全项目共用的代码风格和类型检查配置。
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+src = ["."]
+extend-exclude = ["submission_artifacts"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+
+[tool.mypy]
+python_version = "3.10"
+files = ["src", "visualizer", "minic_compiler.py"]
+check_untyped_defs = true
+ignore_missing_imports = true
+warn_unused_ignores = true
+

@@ -1,8 +1,9 @@
 """词法单元类型、关键字映射及带位置的 Token 数据结构。"""
 
-from enum import Enum
 from dataclasses import dataclass
+from enum import Enum
 from typing import Any
+
 from src.common.errors import SourceLocation
 
 
