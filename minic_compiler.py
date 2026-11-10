@@ -100,17 +100,6 @@ class MiniCCompiler:
         return self.vm_result.stdout
 
 
-def execute_for_cli(compiler: MiniCCompiler) -> tuple[bool, Optional[str]]:
-    """Run the VM and turn runtime failures into clean CLI diagnostics."""
-    try:
-        return True, compiler.execute()
-    except (RuntimeError, TimeoutError) as error:
-        print(
-            f"error[runtime] in {compiler.filename}: {error}",
-            file=sys.stderr,
-        )
-        return False, None
-
     def export_artifacts(self, output_dir: str, base_name: str) -> None:
         """Exports all stage artifacts for course design submission."""
         os.makedirs(output_dir, exist_ok=True)
@@ -164,6 +153,17 @@ def execute_for_cli(compiler: MiniCCompiler) -> tuple[bool, Optional[str]]:
                 f.write(f"Final Registers / Variables: {self.vm_result.registers}\n")
                 f.write(f"Standard Output:\n{self.vm_result.stdout}\n")
 
+
+def execute_for_cli(compiler: MiniCCompiler) -> tuple[bool, Optional[str]]:
+    """Run the VM and turn runtime failures into clean CLI diagnostics."""
+    try:
+        return True, compiler.execute()
+    except (RuntimeError, TimeoutError) as error:
+        print(
+            f"error[runtime] in {compiler.filename}: {error}",
+            file=sys.stderr,
+        )
+        return False, None
 
 def main():
     parser = argparse.ArgumentParser(description="MiniC Compiler & Pipeline Explorer")

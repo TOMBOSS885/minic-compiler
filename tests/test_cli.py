@@ -1,0 +1,46 @@
+"""从真实命令行验证入口、退出码与导出文件，避免仅测试内部接口。"""
+
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+class TestCLI(unittest.TestCase):
+    def run_cli(self, *arguments):
+        return subprocess.run(
+            [sys.executable, str(ROOT / "minic_compiler.py"), *map(str, arguments)],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+
+    def test_export_creates_complete_artifacts(self):
+        source = ROOT / "tests/correct/01_var_and_expr.mc"
+        with tempfile.TemporaryDirectory() as directory:
+            result = self.run_cli(source, "-O", "--export-dir", directory)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            expected = {
+                ".token", ".ast.txt", ".ast.json", ".ast.dot", ".symbols.txt",
+                ".tac", ".opt.tac", ".cfg.dot", ".asm", ".result.txt",
+            }
+            for suffix in expected:
+                artifact = Path(directory) / f"{source.stem}{suffix}"
+                self.assertTrue(artifact.is_file(), suffix)
+            output = (Path(directory) / f"{source.stem}.result.txt").read_text()
+            self.assertIn("18\n1\n0", output)
+
+    def test_runtime_failure_exits_without_python_traceback(self):
+        result = self.run_cli(ROOT / "tests/error/err_14_runtime_div_zero.mc", "--run")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("error[runtime]", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
