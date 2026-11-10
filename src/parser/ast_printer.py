@@ -3,7 +3,7 @@ AST Formatter and Visualizer: converts AST nodes into structured text trees or J
 """
 
 import json
-from typing import List
+from typing import List, Sequence
 from src.common.ast_nodes import (
     Program, VarDeclStmt, AssignStmt, BlockStmt,
     IfStmt, WhileStmt, PrintStmt, BinaryExpr, UnaryExpr,
@@ -107,7 +107,7 @@ class ASTPrinter:
         return f"{node.__class__.__name__}"
 
     @staticmethod
-    def _get_children(node: ASTNode) -> List[ASTNode]:
+    def _get_children(node: ASTNode) -> Sequence[ASTNode]:
         if isinstance(node, Program):
             return node.statements
         elif isinstance(node, VarDeclStmt):

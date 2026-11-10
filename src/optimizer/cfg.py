@@ -95,8 +95,16 @@ class ControlFlowGraph:
             term = bb.instructions[-1]
 
             if term.op == TACOp.CJMP:
-                t_bid = label_to_block_id.get(term.label_true)
-                f_bid = label_to_block_id.get(term.label_false)
+                t_bid = (
+                    label_to_block_id.get(term.label_true)
+                    if term.label_true is not None
+                    else None
+                )
+                f_bid = (
+                    label_to_block_id.get(term.label_false)
+                    if term.label_false is not None
+                    else None
+                )
                 if t_bid is not None:
                     bb.successors.add(t_bid)
                     blocks[t_bid].predecessors.add(b_id)

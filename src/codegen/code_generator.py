@@ -46,6 +46,8 @@ class CodeGenerator:
                 dest = self._resolve(tac.result)
                 left = self._resolve(tac.arg1)
                 right = self._resolve(tac.arg2)
+                if tac.operator is None:
+                    raise ValueError("Binary TAC instruction is missing an operator")
                 mnemonic = self._BINARY_MNEMONICS.get(tac.operator)
                 if mnemonic is None:
                     raise ValueError(f"Unsupported TAC binary operator: {tac.operator!r}")
@@ -54,6 +56,8 @@ class CodeGenerator:
             elif tac.op == TACOp.UNARY:
                 dest = self._resolve(tac.result)
                 operand = self._resolve(tac.arg1)
+                if tac.operator is None:
+                    raise ValueError("Unary TAC instruction is missing an operator")
                 mnemonic = self._UNARY_MNEMONICS.get(tac.operator)
                 if mnemonic is None:
                     raise ValueError(f"Unsupported TAC unary operator: {tac.operator!r}")

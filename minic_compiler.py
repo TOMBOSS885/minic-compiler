@@ -7,17 +7,23 @@ Integrates Lexer -> Parser -> Semantic Analyzer -> IR Gen -> Optimizer -> CodeGe
 import os
 import sys
 import argparse
-from typing import Optional
+from typing import Dict, List, Optional
 
 from src.lexer.lexer import Lexer
+from src.common.token import Token
+from src.common.ast_nodes import Program
+from src.common.symbol import SymbolTable
+from src.common.tac import TACProgram
 from src.parser.parser import Parser
 from src.parser.ast_printer import ASTPrinter
 from src.semantic.analyzer import SemanticAnalyzer
 from src.ir.ir_generator import IRGenerator
 from src.optimizer.pass_manager import Optimizer
+from src.optimizer.pass_manager import OptimizationReport
 from src.optimizer.cfg import ControlFlowGraph
 from src.codegen.code_generator import CodeGenerator
-from src.vm.virtual_machine import VirtualMachine
+from src.vm.virtual_machine import ExecutionResult, VirtualMachine
+from src.codegen.target_instr import TargetProgram
 from src.diagnostic import DiagnosticReporter
 from src.common.errors import CompilerError
 
@@ -28,48 +34,54 @@ class MiniCCompiler:
         self.optimize = optimize
         self.filename = filename
 
-        self.tokens = None
-        self.ast = None
-        self.symbol_table = None
-        self.tac_raw = None
-        self.tac_opt = None
-        self.reg_map = None
-        self.opt_report = None
-        self.target_prog = None
-        self.vm_result = None
+        self.tokens: Optional[List[Token]] = None
+        self.ast: Optional[Program] = None
+        self.symbol_table: Optional[SymbolTable] = None
+        self.tac_raw: Optional[TACProgram] = None
+        self.tac_opt: Optional[TACProgram] = None
+        self.reg_map: Optional[Dict[str, str]] = None
+        self.opt_report: Optional[OptimizationReport] = None
+        self.target_prog: Optional[TargetProgram] = None
+        self.vm_result: Optional[ExecutionResult] = None
 
     def compile(self) -> bool:
         """Executes full compilation pipeline up to target assembly."""
         try:
             # 1. Lexical Analysis
             lexer = Lexer(self.source_code)
-            self.tokens = lexer.tokenize()
+            tokens = lexer.tokenize()
+            self.tokens = tokens
 
             # 2. Syntax Analysis
-            parser = Parser(self.tokens, self.source_code)
-            self.ast = parser.parse()
+            parser = Parser(tokens, self.source_code)
+            ast = parser.parse()
+            self.ast = ast
 
             # 3. Semantic Analysis
             analyzer = SemanticAnalyzer()
-            self.symbol_table = analyzer.analyze(self.ast)
+            symbol_table = analyzer.analyze(ast)
+            self.symbol_table = symbol_table
 
             # 4. Intermediate Code Generation
             ir_gen = IRGenerator()
-            self.tac_raw = ir_gen.generate(self.ast)
+            tac_raw = ir_gen.generate(ast)
+            self.tac_raw = tac_raw
 
             # 5. Optimization (Optional)
             if self.optimize:
                 opt = Optimizer()
-                self.tac_opt, self.reg_map, self.opt_report = opt.optimize(self.tac_raw)
-                active_tac = self.tac_opt
+                tac_opt, reg_map, opt_report = opt.optimize(tac_raw)
+                self.tac_opt, self.reg_map, self.opt_report = tac_opt, reg_map, opt_report
+                active_tac = tac_opt
                 active_reg_map = self.reg_map
             else:
-                active_tac = self.tac_raw
+                active_tac = tac_raw
                 active_reg_map = None
 
             # 6. Target Code Generation
             code_gen = CodeGenerator(reg_map=active_reg_map)
-            self.target_prog = code_gen.generate(active_tac)
+            target_prog = code_gen.generate(active_tac)
+            self.target_prog = target_prog
 
             return True
 
@@ -82,6 +94,7 @@ class MiniCCompiler:
         if not self.target_prog:
             if not self.compile():
                 return None
+        assert self.target_prog is not None
         vm = VirtualMachine()
         self.vm_result = vm.run(self.target_prog)
         return self.vm_result.stdout

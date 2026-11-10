@@ -124,6 +124,8 @@ class VirtualMachine:
             t_pc1, t_pc2 = -1, -1
 
             if op_code == OP_LOADI:
+                if instr.arg2 is None:
+                    raise RuntimeError(f"LOADI instruction {idx} is missing an immediate value")
                 a1_val = int(instr.arg2)
             elif op_code == OP_MOV:
                 a1_val, a1_is_reg = self._parse_const_or_reg(instr.arg2, reg_to_id)

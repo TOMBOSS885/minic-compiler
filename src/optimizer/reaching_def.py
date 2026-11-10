@@ -123,7 +123,11 @@ class ReachingDefinitionsAnalyzer:
                             instr.arg2 = c2
 
                     # Constant Folding: if both operands are int literals
-                    if isinstance(instr.arg1, int) and isinstance(instr.arg2, int):
+                    if (
+                        isinstance(instr.arg1, int)
+                        and isinstance(instr.arg2, int)
+                        and instr.operator is not None
+                    ):
                         folded_val = self._eval_const_binary(instr.operator, instr.arg1, instr.arg2)
                         if folded_val is not None:
                             self._replace_with_constant(instr, folded_val)
@@ -133,7 +137,7 @@ class ReachingDefinitionsAnalyzer:
                         c = self._find_single_constant_def(instr.arg1, current_in)
                         if c is not None:
                             instr.arg1 = c
-                    if isinstance(instr.arg1, int):
+                    if isinstance(instr.arg1, int) and instr.operator is not None:
                         folded_val = self._eval_const_unary(instr.operator, instr.arg1)
                         if folded_val is not None:
                             self._replace_with_constant(instr, folded_val)

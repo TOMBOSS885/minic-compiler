@@ -4,7 +4,7 @@ Implements scanning with precise line and column tracking, comment stripping,
 and illegal character detection.
 """
 
-from typing import List, Optional
+from typing import List
 from src.common.token import Token, TokenType, KEYWORDS
 from src.common.errors import SourceLocation, LexicalError
 
@@ -17,11 +17,11 @@ class Lexer:
         self.line = 1
         self.column = 1
 
-    def _peek(self, offset: int = 0) -> Optional[str]:
+    def _peek(self, offset: int = 0) -> str:
         idx = self.pos + offset
         if idx < self.length:
             return self.source[idx]
-        return None
+        return ""
 
     def _advance(self) -> str:
         ch = self.source[self.pos]

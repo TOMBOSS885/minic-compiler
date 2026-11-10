@@ -200,7 +200,9 @@ class Parser:
         expr = self._parse_logical_and()
         while self._match(TokenType.OR):
             op = "||"
-            loc = self._previous().location
+            previous = self._previous()
+            assert previous is not None
+            loc = previous.location
             right = self._parse_logical_and()
             expr = BinaryExpr(op, expr, right, loc)
         return expr
@@ -209,7 +211,9 @@ class Parser:
         expr = self._parse_equality()
         while self._match(TokenType.AND):
             op = "&&"
-            loc = self._previous().location
+            previous = self._previous()
+            assert previous is not None
+            loc = previous.location
             right = self._parse_equality()
             expr = BinaryExpr(op, expr, right, loc)
         return expr
