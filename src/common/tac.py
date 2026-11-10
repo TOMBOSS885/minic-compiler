@@ -83,6 +83,10 @@ class TACInstruction:
                 uses.add(self.arg1)
         return uses
 
+    def may_trap(self) -> bool:
+        """Return whether removing this instruction can hide a runtime error."""
+        return self.op == TACOp.BINARY and self.operator == "/"
+
 
 class TACProgram:
     def __init__(self, instructions: Optional[List[TACInstruction]] = None):

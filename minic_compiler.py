@@ -86,6 +86,18 @@ class MiniCCompiler:
         self.vm_result = vm.run(self.target_prog)
         return self.vm_result.stdout
 
+
+def execute_for_cli(compiler: MiniCCompiler) -> tuple[bool, Optional[str]]:
+    """Run the VM and turn runtime failures into clean CLI diagnostics."""
+    try:
+        return True, compiler.execute()
+    except (RuntimeError, TimeoutError) as error:
+        print(
+            f"error[runtime] in {compiler.filename}: {error}",
+            file=sys.stderr,
+        )
+        return False, None
+
     def export_artifacts(self, output_dir: str, base_name: str) -> None:
         """Exports all stage artifacts for course design submission."""
         os.makedirs(output_dir, exist_ok=True)
@@ -198,7 +210,9 @@ def main():
 
     if args.all or args.run:
         print("\n" + "=" * 25 + " VM EXECUTION OUTPUT " + "=" * 25)
-        out = compiler.execute()
+        execution_ok, out = execute_for_cli(compiler)
+        if not execution_ok:
+            sys.exit(1)
         if out:
             print(out)
         else:
@@ -208,7 +222,9 @@ def main():
     if args.export_dir:
         base_name = os.path.splitext(os.path.basename(args.source_file))[0]
         if not compiler.vm_result:
-            compiler.execute()
+            execution_ok, _ = execute_for_cli(compiler)
+            if not execution_ok:
+                sys.exit(1)
         compiler.export_artifacts(args.export_dir, base_name)
         print(f"\n[OK] Artifacts successfully exported to: {args.export_dir}")
 

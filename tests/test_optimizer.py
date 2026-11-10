@@ -64,6 +64,26 @@ class TestOptimizer(unittest.TestCase):
         self.assertNotIn("dead_y", opt_tac.to_string())
         self.assertNotIn("1998", opt_tac.to_string())
 
+    def test_dead_division_is_preserved_as_a_trapping_instruction(self):
+        tac = self._compile_to_tac("int dead = 1 / 0; print(1);")
+        opt_tac, reg_map, _ = Optimizer().optimize(tac)
+
+        self.assertIn("/", opt_tac.to_string())
+        asm = CodeGenerator(reg_map=reg_map).generate(opt_tac)
+        with self.assertRaisesRegex(RuntimeError, "Division by zero"):
+            VirtualMachine().run(asm)
+
+    def test_unreferenced_label_starts_a_basic_block(self):
+        from src.common.tac import TACInstruction, TACOp, TACProgram
+
+        tac = TACProgram([
+            TACInstruction(TACOp.ASSIGN_CONST, result="x", arg1=1),
+            TACInstruction(TACOp.LABEL, arg1="unused"),
+            TACInstruction(TACOp.PRINT, arg1="x"),
+        ])
+        cfg = ControlFlowGraph.build(tac)
+        self.assertEqual(len(cfg.blocks), 2)
+
     def test_constant_propagation_continues_through_folded_definitions(self):
         code = "int a = 1; int b = a + 2; int c = b + 3; print(c);"
         tac = self._compile_to_tac(code)

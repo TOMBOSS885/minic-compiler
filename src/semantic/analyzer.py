@@ -17,6 +17,7 @@ class SemanticAnalyzer(ASTVisitor):
     def __init__(self):
         self.symbol_table = SymbolTable()
         self.errors: List[SemanticError] = []
+        self.initialized: set[str] = set()
 
     def analyze(self, ast: Program) -> SymbolTable:
         """Runs static analysis over AST. Raises SemanticError on first fatal error or collects them."""
@@ -25,6 +26,7 @@ class SemanticAnalyzer(ASTVisitor):
         # or errors from the previous program.
         self.symbol_table = SymbolTable()
         self.errors = []
+        self.initialized = set()
         self.visit_program(ast)
         if self.errors:
             raise self.errors[0]
@@ -73,6 +75,8 @@ class SemanticAnalyzer(ASTVisitor):
         )
         self.symbol_table.define(symbol)
         node.symbol = symbol
+        if is_init:
+            self.initialized.add(symbol.storage_name)
 
     def visit_assign(self, node: AssignStmt) -> None:
         symbol = self.symbol_table.lookup(node.name)
@@ -98,12 +102,22 @@ class SemanticAnalyzer(ASTVisitor):
             return
 
         symbol.is_initialized = True
+        self.initialized.add(symbol.storage_name)
 
     def visit_block(self, node: BlockStmt) -> None:
         self.symbol_table.enter_scope()
-        for stmt in node.statements:
-            stmt.accept(self)
-        self.symbol_table.exit_scope()
+        try:
+            for stmt in node.statements:
+                stmt.accept(self)
+        finally:
+            # Names declared in a block do not remain definitely initialized
+            # after the block has ended.
+            local_names = {
+                symbol.storage_name
+                for symbol in self.symbol_table.current_scope.symbols.values()
+            }
+            self.initialized.difference_update(local_names)
+            self.symbol_table.exit_scope()
 
     def visit_if(self, node: IfStmt) -> None:
         node.cond.accept(self)
@@ -114,9 +128,20 @@ class SemanticAnalyzer(ASTVisitor):
             )
             self.errors.append(err)
 
+        before_if = set(self.initialized)
+
         node.then_branch.accept(self)
+        after_then = set(self.initialized)
+
+        self.initialized = before_if
         if node.else_branch:
             node.else_branch.accept(self)
+            after_else = set(self.initialized)
+            self.initialized = after_then & after_else
+        else:
+            # The then branch may not execute, so only names initialized before
+            # the if are definitely initialized afterwards.
+            self.initialized = before_if & after_then
 
     def visit_while(self, node: WhileStmt) -> None:
         node.cond.accept(self)
@@ -127,7 +152,11 @@ class SemanticAnalyzer(ASTVisitor):
             )
             self.errors.append(err)
 
+        before_loop = set(self.initialized)
         node.body.accept(self)
+        # A while body may execute zero times; assignments made only in the
+        # body cannot be considered definitely initialized after the loop.
+        self.initialized = before_loop
 
     def visit_print(self, node: PrintStmt) -> None:
         node.expr.accept(self)
@@ -210,6 +239,13 @@ class SemanticAnalyzer(ASTVisitor):
         symbol = self.symbol_table.lookup(node.name)
         if not symbol:
             err = SemanticError(f"Use of undeclared variable '{node.name}'", location=node.location)
+            self.errors.append(err)
+            return
+        if symbol.storage_name not in self.initialized:
+            err = SemanticError(
+                f"Variable '{node.name}' may be used before initialization",
+                location=node.location,
+            )
             self.errors.append(err)
             return
         node.symbol = symbol

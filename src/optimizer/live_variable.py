@@ -101,8 +101,13 @@ class LiveVariableAnalyzer:
             defined = instr.get_def()
             # If instruction defines a variable, but that variable is NOT live at OUT,
             # and it's a simple assignment/binary/unary, it's dead code!
-            if defined and (defined not in out_vars) and instr.op in (
+            if (
+                defined
+                and (defined not in out_vars)
+                and not instr.may_trap()
+                and instr.op in (
                 TACOp.ASSIGN_CONST, TACOp.ASSIGN_VAR, TACOp.BINARY, TACOp.UNARY
+                )
             ):
                 # Skip dead assignment
                 continue

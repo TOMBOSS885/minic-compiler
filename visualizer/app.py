@@ -58,6 +58,7 @@ CASE_DESCRIPTIONS = {
     "err_13_invalid_unary_operand": "一元逻辑运算类型错误",
     "err_14_runtime_div_zero": "运行时除零",
     "err_15_illegal_ampersand": "非法单字符运算符",
+    "err_16_uninitialized_var": "变量未初始化",
 }
 
 STAGES = [

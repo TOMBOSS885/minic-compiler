@@ -41,6 +41,7 @@ EXPECTED_ERROR_STAGES = {
     "err_11_declaration_type_mismatch.mc": "Semantic",
     "err_12_undeclared_expression.mc": "Semantic",
     "err_13_invalid_unary_operand.mc": "Semantic",
+    "err_16_uninitialized_var.mc": "Semantic",
     "err_15_illegal_ampersand.mc": "Lexical",
 }
 

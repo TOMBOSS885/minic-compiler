@@ -50,6 +50,10 @@ class ControlFlowGraph:
                 label_to_index[str(instr.arg1)] = idx
 
         for idx, instr in enumerate(instructions):
+            if instr.op == TACOp.LABEL:
+                # Every label starts a basic block, even when no jump points
+                # to it yet.
+                leaders.add(idx)
             if instr.op == TACOp.CJMP:
                 # Target of jumps are leaders
                 if instr.label_true in label_to_index:

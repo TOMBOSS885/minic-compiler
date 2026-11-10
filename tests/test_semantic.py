@@ -59,6 +59,20 @@ class TestSemanticAnalyzer(unittest.TestCase):
             analyzer.analyze(ast)
         self.assertIn("Condition in 'if' statement must evaluate to 'bool'", ctx.exception.message)
 
+    def test_use_before_initialization(self):
+        code = "int value; print(value);"
+        ast = Parser(Lexer(code).tokenize(), code).parse()
+        with self.assertRaises(SemanticError) as ctx:
+            SemanticAnalyzer().analyze(ast)
+        self.assertIn("before initialization", ctx.exception.message)
+
+    def test_branch_only_initialization_is_not_definite(self):
+        code = "int value; if (true) { value = 1; } print(value);"
+        ast = Parser(Lexer(code).tokenize(), code).parse()
+        with self.assertRaises(SemanticError) as ctx:
+            SemanticAnalyzer().analyze(ast)
+        self.assertIn("before initialization", ctx.exception.message)
+
 
 if __name__ == "__main__":
     unittest.main()
