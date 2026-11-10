@@ -40,8 +40,14 @@ class IRGenerator(ASTVisitor):
         self.instructions.append(instr)
 
     def generate(self, ast: Program) -> TACProgram:
+        # Keep generation deterministic when the same generator is reused.
+        self.instructions.clear()
+        self.temp_count = 0
+        self.label_count = 0
         self.visit_program(ast)
-        return TACProgram(self.instructions)
+        # Return a snapshot; a later reuse of this generator must not mutate
+        # an already returned TAC program when its internal list is reset.
+        return TACProgram(list(self.instructions))
 
     # ---------------- Visitor Implementation ----------------
     def visit_program(self, node: Program) -> None:

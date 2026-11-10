@@ -3,6 +3,7 @@ Optimization Pipeline Manager: coordinates dataflow analysis passes,
 constant propagation, dead code elimination, and graph coloring register allocation.
 """
 
+import copy
 from typing import Tuple, Dict, Any
 from src.common.tac import TACProgram
 from src.optimizer.cfg import ControlFlowGraph
@@ -36,8 +37,13 @@ class Optimizer:
     def optimize(self, tac_prog: TACProgram) -> Tuple[TACProgram, Dict[str, str], OptimizationReport]:
         raw_count = len(tac_prog.instructions)
 
+        # Optimization passes annotate definitions and rewrite instructions.
+        # Work on a deep copy so callers retain an exact, unoptimized TAC
+        # program for comparison and artifact export.
+        working_tac = copy.deepcopy(tac_prog)
+
         # Pass 0: Algebraic Simplification and Strength Reduction on TAC
-        tac_peephole = PeepholeOptimizer.optimize_tac(tac_prog)
+        tac_peephole = PeepholeOptimizer.optimize_tac(working_tac)
 
         # Pass 1: CFG + Reaching Definitions Constant Propagation & Folding
         cfg1 = ControlFlowGraph.build(tac_peephole)
@@ -48,6 +54,17 @@ class Optimizer:
         cfg2 = ControlFlowGraph.build(tac_prop)
         live_analyzer = LiveVariableAnalyzer(cfg2)
         tac_dce = live_analyzer.eliminate_dead_code()
+
+        # Removing a dead definition can make the definition feeding it dead
+        # as well (for example, dead_y = t2 after dead_y is removed).  Repeat
+        # the analysis until a fixed point so dead chains do not remain.
+        while True:
+            next_tac_dce = LiveVariableAnalyzer(
+                ControlFlowGraph.build(tac_dce)
+            ).eliminate_dead_code()
+            if len(next_tac_dce.instructions) >= len(tac_dce.instructions):
+                break
+            tac_dce = next_tac_dce
 
         # Pass 2.5: Post-DCE algebraic cleanup & jump folding
         tac_final = PeepholeOptimizer.optimize_tac(tac_dce)

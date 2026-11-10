@@ -1,7 +1,7 @@
 const_a = 10
 const_b = 20
 t0 = const_b * 2
-t1 = 10 + t0
+t1 = const_a + t0
 folded = t1
 dead_x = 999
 t2 = dead_x * 2

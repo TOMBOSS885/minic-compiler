@@ -58,6 +58,11 @@ class TestBackend(unittest.TestCase):
         self.assertEqual(res.registers.get("sum"), 55)
         self.assertEqual(res.stdout.strip(), "55")
 
+    def test_integer_division_truncates_toward_zero(self):
+        code = "int a = -7 / 2; int b = 7 / -2; print(a); print(b);"
+        res = self._compile_and_run(code)
+        self.assertEqual(res.stdout.splitlines(), ["-3", "-3"])
+
 
 if __name__ == "__main__":
     unittest.main()

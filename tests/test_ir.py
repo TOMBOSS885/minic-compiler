@@ -70,6 +70,19 @@ class TestIRGenerator(unittest.TestCase):
         self.assertIn("Label", tac_str)
         self.assertIn("Jmp", tac_str)
 
+    def test_generator_reuse_starts_a_fresh_program(self):
+        generator = IRGenerator()
+        first = Parser(Lexer("int a = 1;").tokenize()).parse()
+        second = Parser(Lexer("int b = 2;").tokenize()).parse()
+
+        first_program = generator.generate(first)
+        first_tac = first_program.to_string()
+        second_tac = generator.generate(second).to_string()
+
+        self.assertEqual(first_tac, "a = 1")
+        self.assertEqual(second_tac, "b = 2")
+        self.assertEqual(first_program.to_string(), first_tac)
+
 
 if __name__ == "__main__":
     unittest.main()

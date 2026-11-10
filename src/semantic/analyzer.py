@@ -20,6 +20,11 @@ class SemanticAnalyzer(ASTVisitor):
 
     def analyze(self, ast: Program) -> SymbolTable:
         """Runs static analysis over AST. Raises SemanticError on first fatal error or collects them."""
+        # An analyzer instance is reusable.  Start each analysis with a fresh
+        # scope tree and diagnostics so a second call cannot inherit symbols
+        # or errors from the previous program.
+        self.symbol_table = SymbolTable()
+        self.errors = []
         self.visit_program(ast)
         if self.errors:
             raise self.errors[0]

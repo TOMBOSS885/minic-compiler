@@ -200,7 +200,11 @@ class VirtualMachine:
                 v2 = regs[inst.arg2_val] if inst.arg2_is_reg else inst.arg2_val
                 if v2 == 0:
                     raise RuntimeError("Runtime error: Division by zero")
-                regs[inst.dest] = int(v1 / v2)
+                # MiniC integer division truncates toward zero.  Avoid a
+                # float conversion so arbitrary-size Python integers remain
+                # exact.
+                quotient = abs(v1) // abs(v2)
+                regs[inst.dest] = -quotient if (v1 < 0) != (v2 < 0) else quotient
                 pc += 1
 
             elif op == OP_CMP_LT:

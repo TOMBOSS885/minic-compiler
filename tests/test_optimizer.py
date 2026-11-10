@@ -55,6 +55,15 @@ class TestOptimizer(unittest.TestCase):
         # Verify report tracked reduction
         self.assertGreater(report.raw_count, report.opt_count)
 
+    def test_dead_code_elimination_removes_dead_chains(self):
+        code = "int dead_x = 999; int dead_y = dead_x * 2; print(1);"
+        tac = self._compile_to_tac(code)
+        opt_tac, _, _ = Optimizer().optimize(tac)
+
+        self.assertNotIn("dead_x", opt_tac.to_string())
+        self.assertNotIn("dead_y", opt_tac.to_string())
+        self.assertNotIn("1998", opt_tac.to_string())
+
     def test_graph_coloring_register_sharing(self):
         # Variables inside a loop cannot be fully folded, so they require register allocation
         code = """
@@ -100,6 +109,15 @@ class TestOptimizer(unittest.TestCase):
 
         self.assertEqual(res_raw.stdout.strip(), "15")
         self.assertEqual(res_opt.stdout.strip(), "15")
+
+    def test_optimization_does_not_mutate_raw_tac(self):
+        tac = self._compile_to_tac("int a = 1; int b = a + 2; print(b);")
+        raw_before = tac.to_string()
+
+        opt_tac, _, _ = Optimizer().optimize(tac)
+
+        self.assertEqual(tac.to_string(), raw_before)
+        self.assertNotEqual(opt_tac.to_string(), raw_before)
 
 
 if __name__ == "__main__":

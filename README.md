@@ -87,7 +87,7 @@ python minic_compiler.py tests/correct/01_var_and_expr.mc --export-dir submissio
 
 ## 四、运行测试套件
 
-运行全套 24 项自动化单元测试与集成测试：
+运行全套自动化单元测试与集成测试：
 ```bash
 python run_tests.py
 ```

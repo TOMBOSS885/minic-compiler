@@ -168,7 +168,13 @@ class ReachingDefinitionsAnalyzer:
         if op == "+": return left + right
         if op == "-": return left - right
         if op == "*": return left * right
-        if op == "/": return int(left / right) if right != 0 else None
+        if op == "/":
+            if right == 0:
+                return None
+            # Truncate toward zero without converting to float.  The float
+            # based form loses precision and can overflow for large literals.
+            quotient = abs(left) // abs(right)
+            return -quotient if (left < 0) != (right < 0) else quotient
         if op == "<": return 1 if left < right else 0
         if op == "<=": return 1 if left <= right else 0
         if op == ">": return 1 if left > right else 0

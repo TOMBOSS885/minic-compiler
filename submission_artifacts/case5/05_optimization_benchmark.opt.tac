@@ -1,7 +1,6 @@
 t0 = 40
 t1 = 10 + t0
 folded = t1
-t2 = 1998
 loop_sum = 0
 idx = 0
 Label L0

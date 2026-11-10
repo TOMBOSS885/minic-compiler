@@ -96,6 +96,24 @@ class Lexer:
                 num_chars = []
                 while self.pos < self.length and self._peek().isdigit():
                     num_chars.append(self._advance())
+
+                # A digit sequence cannot be immediately followed by an
+                # identifier character.  Treat this as one malformed lexical
+                # unit so the error is reported by the lexer (rather than as
+                # a confusing syntax error on the next token).
+                if self.pos < self.length and (
+                    self._peek().isalpha() or self._peek() == "_"
+                ):
+                    malformed = "".join(num_chars)
+                    while self.pos < self.length and (
+                        self._peek().isalnum() or self._peek() == "_"
+                    ):
+                        malformed += self._advance()
+                    raise LexicalError(
+                        f"Invalid numeric literal '{malformed}'",
+                        location=loc,
+                    )
+
                 num_val = int("".join(num_chars))
                 tokens.append(Token(TokenType.INT_CONST, num_val, loc))
                 continue

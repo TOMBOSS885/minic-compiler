@@ -86,6 +86,8 @@ class GraphColoringAllocator:
         Colors the interference graph using Kempe's heuristic algorithm.
         Returns a mapping from variable name -> physical register name (e.g. 't1' -> 'R0').
         """
+        # Use sorted traversal everywhere so allocation and generated
+        # artifacts are reproducible across Python processes and hash seeds.
         nodes = set(self.graph.nodes)
         adj = {n: set(self.graph.adj.get(n, set())) for n in nodes}
 
@@ -98,14 +100,17 @@ class GraphColoringAllocator:
         while remaining:
             # Find a node with degree < k
             candidate = None
-            for node in remaining:
+            for node in sorted(remaining):
                 if len(adj[node] & remaining) < k:
                     candidate = node
                     break
 
             if candidate is None:
                 # If graph is dense, pick the node with minimum degree
-                candidate = min(remaining, key=lambda n: len(adj[n] & remaining))
+                candidate = min(
+                    remaining,
+                    key=lambda n: (len(adj[n] & remaining), n),
+                )
 
             remaining.remove(candidate)
             stack.append(candidate)

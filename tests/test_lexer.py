@@ -66,6 +66,13 @@ class TestLexer(unittest.TestCase):
         self.assertEqual(ctx.exception.location.line, 1)
         self.assertEqual(ctx.exception.location.column, 12)
 
+    def test_malformed_numeric_literal_is_lexical_error(self):
+        lexer = Lexer("int value = 123abc;")
+        with self.assertRaises(LexicalError) as ctx:
+            lexer.tokenize()
+        self.assertIn("Invalid numeric literal '123abc'", ctx.exception.message)
+        self.assertEqual(ctx.exception.location.column, 13)
+
 
 if __name__ == "__main__":
     unittest.main()
