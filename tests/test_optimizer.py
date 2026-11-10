@@ -64,6 +64,14 @@ class TestOptimizer(unittest.TestCase):
         self.assertNotIn("dead_y", opt_tac.to_string())
         self.assertNotIn("1998", opt_tac.to_string())
 
+    def test_constant_propagation_continues_through_folded_definitions(self):
+        code = "int a = 1; int b = a + 2; int c = b + 3; print(c);"
+        tac = self._compile_to_tac(code)
+        opt_tac, _, _ = Optimizer().optimize(tac)
+
+        self.assertIn("c = 6", opt_tac.to_string())
+        self.assertNotIn("b =", opt_tac.to_string())
+
     def test_graph_coloring_register_sharing(self):
         # Variables inside a loop cannot be fully folded, so they require register allocation
         code = """

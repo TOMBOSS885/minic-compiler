@@ -1,6 +1,6 @@
 digraph CFG {
     node [shape=box, fontname="Courier"];
-    B0 [label="BB0:\nt0 = 40\nt1 = 10 + t0\nfolded = t1\nloop_sum = 0\nidx = 0"];
+    B0 [label="BB0:\nfolded = 50\nloop_sum = 0\nidx = 0"];
     B1 [label="BB1:\nLabel L0\nt3 = idx < 5\nCjmp (t3, L1, L2)"];
     B2 [label="BB2:\nLabel L1\nt4 = loop_sum + idx\nloop_sum = t4\nt5 = idx + 1\nidx = t5\nJmp L0"];
     B3 [label="BB3:\nLabel L2\nprint folded\nprint loop_sum"];

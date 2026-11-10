@@ -1,6 +1,4 @@
-    LOADI    t0, 40
-    ADD      t1, 10, t0
-    MOV      R3, t1
+    LOADI    R3, 50
     LOADI    R1, 0
     LOADI    R2, 0
 L0:

@@ -110,8 +110,7 @@ class ReachingDefinitionsAnalyzer:
                     if isinstance(src_var, str):
                         cval = self._find_single_constant_def(src_var, current_in)
                         if cval is not None:
-                            instr.op = TACOp.ASSIGN_CONST
-                            instr.arg1 = cval
+                            self._replace_with_constant(instr, cval)
 
                 elif instr.op == TACOp.BINARY:
                     if isinstance(instr.arg1, str):
@@ -127,10 +126,7 @@ class ReachingDefinitionsAnalyzer:
                     if isinstance(instr.arg1, int) and isinstance(instr.arg2, int):
                         folded_val = self._eval_const_binary(instr.operator, instr.arg1, instr.arg2)
                         if folded_val is not None:
-                            instr.op = TACOp.ASSIGN_CONST
-                            instr.arg1 = folded_val
-                            instr.arg2 = None
-                            instr.operator = None
+                            self._replace_with_constant(instr, folded_val)
 
                 elif instr.op == TACOp.UNARY:
                     if isinstance(instr.arg1, str):
@@ -140,9 +136,7 @@ class ReachingDefinitionsAnalyzer:
                     if isinstance(instr.arg1, int):
                         folded_val = self._eval_const_unary(instr.operator, instr.arg1)
                         if folded_val is not None:
-                            instr.op = TACOp.ASSIGN_CONST
-                            instr.arg1 = folded_val
-                            instr.operator = None
+                            self._replace_with_constant(instr, folded_val)
 
                 # Update current_in definitions within block
                 did = getattr(instr, "_def_id", None)
@@ -154,6 +148,19 @@ class ReachingDefinitionsAnalyzer:
                 new_instructions.append(instr)
 
         return TACProgram(new_instructions)
+
+    def _replace_with_constant(self, instr: TACInstruction, value: int) -> None:
+        """Rewrite an instruction as ``x = value`` and update its definition."""
+        instr.op = TACOp.ASSIGN_CONST
+        instr.arg1 = value
+        instr.arg2 = None
+        instr.operator = None
+
+        def_id = getattr(instr, "_def_id", None)
+        if def_id is not None:
+            # Later instructions in the same block can use this newly found
+            # constant during the same propagation pass.
+            self.definitions[def_id].constant_val = value
 
     def _find_single_constant_def(self, var: str, reaching_defs: Set[int]) -> Optional[int]:
         var_defs = [self.definitions[d] for d in reaching_defs if d in self.definitions and self.definitions[d].variable == var]
