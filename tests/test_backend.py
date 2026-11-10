@@ -88,6 +88,44 @@ class TestBackend(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             VirtualMachine().run(program)
 
+    def test_user_names_cannot_collide_with_generated_operands(self):
+        from src.pipeline.runner import PipelineRunner
+
+        source = "int t0 = 10; int TRUE = 7; int R0 = 5; int a = 1 + 2;"
+        source += "print(t0); print(TRUE); print(R0); print(a);"
+        for optimize in (False, True):
+            with self.subTest(optimize=optimize):
+                result = PipelineRunner().run(source, optimize=optimize)
+                self.assertIsNone(result.failure)
+                self.assertEqual(result.vm_result.stdout, "10\n7\n5\n3")
+
+    def test_constant_conditions_work_with_optimization(self):
+        from src.pipeline.runner import PipelineRunner
+
+        result = PipelineRunner().run(
+            "int a = 2; if (true) { print(a); } while (false) { print(99); }",
+            optimize=True,
+        )
+        self.assertIsNone(result.failure)
+        self.assertEqual(result.vm_result.stdout, "2")
+
+    def test_halt_at_exact_instruction_limit_is_successful(self):
+        result = VirtualMachine(max_instructions=1).run(
+            TargetProgram([TargetInstruction("HALT")])
+        )
+        self.assertTrue(result.halted_normally)
+        self.assertEqual(result.cycles, 1)
+
+    def test_large_integer_division_agrees_with_constant_folding(self):
+        from src.pipeline.runner import PipelineRunner
+
+        number = 10**100 + 123
+        for optimize in (False, True):
+            with self.subTest(optimize=optimize):
+                result = PipelineRunner().run(f"print(-{number} / 3);", optimize=optimize)
+                self.assertIsNone(result.failure)
+                self.assertEqual(result.vm_result.stdout, str(-(number // 3)))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -5,6 +5,19 @@ from src.common.token import Token, TokenType, KEYWORDS
 from src.common.errors import SourceLocation, LexicalError
 
 
+# 仅把符号类 Token 放入映射；扫描时先匹配双字符，遵循最长匹配规则。
+SYMBOLS = {
+    token.value: token
+    for token in (
+        TokenType.PLUS, TokenType.MINUS, TokenType.STAR, TokenType.SLASH,
+        TokenType.LT, TokenType.GT, TokenType.LE, TokenType.GE, TokenType.EQ,
+        TokenType.NE, TokenType.AND, TokenType.OR, TokenType.NOT, TokenType.ASSIGN,
+        TokenType.SEMICOLON, TokenType.COMMA, TokenType.LPAREN, TokenType.RPAREN,
+        TokenType.LBRACE, TokenType.RBRACE,
+    )
+}
+
+
 class Lexer:
     def __init__(self, source_code: str):
         self.source = source_code
@@ -107,91 +120,24 @@ class Lexer:
                         location=loc,
                     )
 
-                num_val = int("".join(num_chars))
+                literal = "".join(num_chars)
+                try:
+                    num_val = int(literal)
+                except ValueError as error:
+                    raise LexicalError(f"Invalid numeric literal '{literal}'", location=loc) from error
                 tokens.append(Token(TokenType.INT_CONST, num_val, loc))
                 continue
 
-            # 优先识别双字符运算符，避免拆成两个单字符
-            next_ch = self._peek(1)
-            two_chars = ch + (next_ch if next_ch else "")
-            if two_chars == "==":
-                self._advance()
-                self._advance()
-                tokens.append(Token(TokenType.EQ, "==", loc))
-                continue
-            elif two_chars == "!=":
-                self._advance()
-                self._advance()
-                tokens.append(Token(TokenType.NE, "!=", loc))
-                continue
-            elif two_chars == "<=":
-                self._advance()
-                self._advance()
-                tokens.append(Token(TokenType.LE, "<=", loc))
-                continue
-            elif two_chars == ">=":
-                self._advance()
-                self._advance()
-                tokens.append(Token(TokenType.GE, ">=", loc))
-                continue
-            elif two_chars == "&&":
-                self._advance()
-                self._advance()
-                tokens.append(Token(TokenType.AND, "&&", loc))
-                continue
-            elif two_chars == "||":
-                self._advance()
-                self._advance()
-                tokens.append(Token(TokenType.OR, "||", loc))
-                continue
-
-            # 识别单字符运算符和界符
-            if ch == "+":
-                self._advance()
-                tokens.append(Token(TokenType.PLUS, "+", loc))
-            elif ch == "-":
-                self._advance()
-                tokens.append(Token(TokenType.MINUS, "-", loc))
-            elif ch == "*":
-                self._advance()
-                tokens.append(Token(TokenType.STAR, "*", loc))
-            elif ch == "/":
-                self._advance()
-                tokens.append(Token(TokenType.SLASH, "/", loc))
-            elif ch == "=":
-                self._advance()
-                tokens.append(Token(TokenType.ASSIGN, "=", loc))
-            elif ch == "<":
-                self._advance()
-                tokens.append(Token(TokenType.LT, "<", loc))
-            elif ch == ">":
-                self._advance()
-                tokens.append(Token(TokenType.GT, ">", loc))
-            elif ch == "!":
-                self._advance()
-                tokens.append(Token(TokenType.NOT, "!", loc))
-            elif ch == ";":
-                self._advance()
-                tokens.append(Token(TokenType.SEMICOLON, ";", loc))
-            elif ch == ",":
-                self._advance()
-                tokens.append(Token(TokenType.COMMA, ",", loc))
-            elif ch == "(":
-                self._advance()
-                tokens.append(Token(TokenType.LPAREN, "(", loc))
-            elif ch == ")":
-                self._advance()
-                tokens.append(Token(TokenType.RPAREN, ")", loc))
-            elif ch == "{":
-                self._advance()
-                tokens.append(Token(TokenType.LBRACE, "{", loc))
-            elif ch == "}":
-                self._advance()
-                tokens.append(Token(TokenType.RBRACE, "}", loc))
-            else:
-                # 报告非法字符
-                self._advance()
+            # 运算符与界符集中查表，避免每个符号重复编写推进和构造逻辑。
+            lexeme = ch + self._peek(1)
+            if lexeme not in SYMBOLS:
+                lexeme = ch
+            token_type = SYMBOLS.get(lexeme)
+            if token_type is None:
                 raise LexicalError(f"Unexpected or illegal character '{ch}'", location=loc)
+            for _ in lexeme:
+                self._advance()
+            tokens.append(Token(token_type, lexeme, loc))
 
         tokens.append(Token(TokenType.EOF, "", SourceLocation(self.line, self.column)))
         return tokens

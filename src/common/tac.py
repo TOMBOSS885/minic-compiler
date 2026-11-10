@@ -2,7 +2,10 @@
 
 from enum import Enum
 from dataclasses import dataclass
-from typing import Optional, List, Any, Set
+from typing import Optional, List, Set, Union
+
+# 字符串表示变量或标号，整数表示立即数；不把整数常量加入活跃变量集合。
+Operand = Union[str, int]
 
 
 class TACOp(Enum):
@@ -19,9 +22,9 @@ class TACOp(Enum):
 @dataclass
 class TACInstruction:
     op: TACOp
-    result: Optional[str] = None
-    arg1: Optional[Any] = None
-    arg2: Optional[Any] = None
+    result: Optional[Operand] = None
+    arg1: Optional[Operand] = None
+    arg2: Optional[Operand] = None
     operator: Optional[str] = None  # 算术、关系及逻辑运算符
     label_true: Optional[str] = None
     label_false: Optional[str] = None
@@ -48,29 +51,21 @@ class TACInstruction:
     def get_def(self) -> Optional[str]:
         """返回当前指令定义的变量；不产生定义时返回 None。"""
         if self.op in (TACOp.ASSIGN_CONST, TACOp.ASSIGN_VAR, TACOp.BINARY, TACOp.UNARY):
-            return self.result
+            return self.result if isinstance(self.result, str) else None
         return None
 
     def get_uses(self) -> Set[str]:
         """返回当前指令读取的变量集合，供数据流分析使用。"""
-        uses = set()
-        if self.op == TACOp.ASSIGN_VAR:
-            if isinstance(self.arg1, str) and not self.arg1.startswith('"'):
-                uses.add(self.arg1)
+        operands: tuple[Optional[Operand], ...]
+        if self.op == TACOp.CJMP:
+            operands = (self.result,)
         elif self.op == TACOp.BINARY:
-            for a in (self.arg1, self.arg2):
-                if isinstance(a, str) and not a.startswith('"'):
-                    uses.add(a)
-        elif self.op == TACOp.UNARY:
-            if isinstance(self.arg1, str):
-                uses.add(self.arg1)
-        elif self.op == TACOp.CJMP:
-            if self.result:
-                uses.add(self.result)
-        elif self.op == TACOp.PRINT:
-            if isinstance(self.arg1, str):
-                uses.add(self.arg1)
-        return uses
+            operands = (self.arg1, self.arg2)
+        elif self.op in (TACOp.ASSIGN_VAR, TACOp.UNARY, TACOp.PRINT):
+            operands = (self.arg1,)
+        else:
+            operands = ()
+        return {operand for operand in operands if isinstance(operand, str)}
 
     def may_trap(self) -> bool:
         """判断删除当前指令是否可能掩盖运行时错误。"""

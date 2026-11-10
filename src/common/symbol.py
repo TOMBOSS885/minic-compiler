@@ -62,7 +62,7 @@ class Scope:
 
 
 class SymbolTable:
-    def __init__(self):
+    def __init__(self) -> None:
         self.next_scope_id = 0
         self.root_scope = Scope(self._alloc_scope_id())
         self.current_scope = self.root_scope

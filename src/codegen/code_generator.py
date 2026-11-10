@@ -1,7 +1,7 @@
 """目标代码生成器：将 TAC 映射为寄存器式虚拟机指令，并支持寄存器分配表。"""
 
-from typing import Dict, Optional, Any
-from src.common.tac import TACOp, TACProgram
+from typing import Dict, Optional
+from src.common.tac import Operand, TACOp, TACProgram
 from src.codegen.target_instr import TargetInstruction, TargetProgram
 from src.optimizer.peephole import PeepholeOptimizer
 
@@ -18,9 +18,12 @@ class CodeGenerator:
         """reg_map 将变量和临时量映射到物理寄存器；省略时保留虚拟寄存器名。"""
         self.reg_map = reg_map or {}
 
-    def _resolve(self, var_or_const: Any) -> str:
-        s = str(var_or_const)
-        return self.reg_map.get(s, s)
+    def _resolve(self, var_or_const: Optional[Operand]) -> Operand:
+        if var_or_const is None:
+            raise ValueError("TAC instruction is missing an operand")
+        if isinstance(var_or_const, int):
+            return var_or_const
+        return self.reg_map.get(var_or_const, var_or_const)
 
     def generate(self, tac_prog: TACProgram) -> TargetProgram:
         prog = TargetProgram()
@@ -71,6 +74,9 @@ class CodeGenerator:
             elif tac.op == TACOp.PRINT:
                 val = self._resolve(tac.arg1)
                 prog.add(TargetInstruction("PRINT", val))
+
+            else:
+                raise ValueError(f"Unsupported TAC operation: {tac.op!r}")
 
         prog.add(TargetInstruction("HALT"))
         return PeepholeOptimizer.optimize_asm(prog)

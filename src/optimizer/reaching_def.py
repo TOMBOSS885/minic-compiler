@@ -2,6 +2,7 @@
 
 from typing import Dict, Set, List, Tuple, Optional
 from dataclasses import dataclass
+from src.common.arithmetic import trunc_div
 from src.common.tac import TACInstruction, TACOp, TACProgram
 from src.optimizer.cfg import ControlFlowGraph
 
@@ -179,8 +180,7 @@ class ReachingDefinitionsAnalyzer:
             if right == 0:
                 return None
             # 向零截断时避免转换为浮点数，以免大整数丢失精度或溢出。
-            quotient = abs(left) // abs(right)
-            return -quotient if (left < 0) != (right < 0) else quotient
+            return trunc_div(left, right)
         if op == "<":
             return 1 if left < right else 0
         if op == "<=":

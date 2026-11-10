@@ -6,7 +6,7 @@ from src.optimizer.cfg import ControlFlowGraph
 
 
 class InterferenceGraph:
-    def __init__(self):
+    def __init__(self) -> None:
         self.nodes: Set[str] = set()
         self.adj: Dict[str, Set[str]] = {}
 
@@ -29,6 +29,12 @@ class InterferenceGraph:
         graph = cls()
 
         for instr, in_vars, out_vars in stmt_liveness:
+            # 即使变量没有干扰边，也需要分配寄存器，避免遗留虚拟名称。
+            for variable in instr.get_uses():
+                graph.add_node(variable)
+            defined = instr.get_def()
+            if defined is not None:
+                graph.add_node(defined)
             # 同一程序点同时活跃的变量不能共享寄存器
             for v_set in (in_vars, out_vars):
                 v_list = list(v_set)
@@ -63,8 +69,8 @@ class InterferenceGraph:
             dot_lines.append(f'    "{node}" [{col_attr[2:]}];')
 
         seen_edges = set()
-        for u in self.nodes:
-            for v in self.adj.get(u, set()):
+        for u in sorted(self.nodes):
+            for v in sorted(self.adj.get(u, set())):
                 edge = tuple(sorted([u, v]))
                 if edge not in seen_edges:
                     seen_edges.add(edge)

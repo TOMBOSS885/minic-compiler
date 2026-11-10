@@ -2,6 +2,7 @@
 
 from typing import Dict, List, Any, Tuple
 from dataclasses import dataclass
+from src.common.arithmetic import trunc_div
 from src.codegen.target_instr import TargetProgram
 
 
@@ -60,6 +61,8 @@ class DecodedInstruction:
 
 class VirtualMachine:
     def __init__(self, max_instructions: int = 1000000):
+        if max_instructions <= 0:
+            raise ValueError("max_instructions must be positive")
         self.max_instructions = max_instructions
         self.registers: Dict[str, int] = {}
         self.output_buffer: List[str] = []
@@ -76,10 +79,7 @@ class VirtualMachine:
             return int(s), False
         if s.startswith("-") and s[1:].isdigit():
             return int(s), False
-        if s.lower() == "true":
-            return 1, False
-        if s.lower() == "false":
-            return 0, False
+        # 布尔常量已在 IR 阶段变为整数；TRUE、False 等仍是合法的用户变量名。
 
         # 将寄存器名称映射为数组索引
         if s not in reg_to_id:
@@ -171,6 +171,7 @@ class VirtualMachine:
         pc = 0
         n_instr = len(decoded)
         max_cyc = self.max_instructions
+        halted = False
 
         while pc < n_instr and self.cycles < max_cyc:
             inst = decoded[pc]
@@ -178,6 +179,7 @@ class VirtualMachine:
             op = inst.op
 
             if op == OP_HALT:
+                halted = True
                 break
 
             elif op == OP_LOADI:
@@ -212,8 +214,7 @@ class VirtualMachine:
                 if v2 == 0:
                     raise RuntimeError("Runtime error: Division by zero")
                 # 整数除法向零截断，全程使用整数计算，避免浮点精度损失。
-                quotient = abs(v1) // abs(v2)
-                regs[inst.dest] = -quotient if (v1 < 0) != (v2 < 0) else quotient
+                regs[inst.dest] = trunc_div(v1, v2)
                 pc += 1
 
             elif op == OP_CMP_LT:
@@ -292,7 +293,7 @@ class VirtualMachine:
             else:
                 raise RuntimeError(f"Unknown target instruction opcode: {op}")
 
-        if self.cycles >= max_cyc:
+        if not halted and pc < n_instr and self.cycles >= max_cyc:
             raise TimeoutError("Execution exceeded maximum instruction limit (infinite loop detected)")
 
         # 把寄存器数组恢复为便于查看的名称到数值映射
@@ -303,5 +304,5 @@ class VirtualMachine:
             stdout="\n".join(self.output_buffer),
             registers=final_registers,
             cycles=self.cycles,
-            halted_normally=True
+            halted_normally=halted
         )

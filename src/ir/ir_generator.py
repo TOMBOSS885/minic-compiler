@@ -2,7 +2,7 @@
 
 from typing import List
 from src.common.ast_nodes import (
-    ASTVisitor, Program, VarDeclStmt, AssignStmt, BlockStmt,
+    ASTVisitor, Expr, Program, VarDeclStmt, AssignStmt, BlockStmt,
     IfStmt, WhileStmt, PrintStmt, BinaryExpr, UnaryExpr,
     VarExpr, IntLiteralExpr, BoolLiteralExpr
 )
@@ -10,13 +10,14 @@ from src.common.tac import TACInstruction, TACOp, TACProgram
 
 
 class IRGenerator(ASTVisitor):
-    def __init__(self):
+    def __init__(self) -> None:
         self.instructions: List[TACInstruction] = []
         self.temp_count = 0
         self.label_count = 0
 
     def new_temp(self) -> str:
-        name = f"t{self.temp_count}"
+        # 源码标识符不能含 $，因此临时量不会覆盖用户声明的 t0、t1 等名称。
+        name = f"$t{self.temp_count}"
         self.temp_count += 1
         return name
 
@@ -49,38 +50,17 @@ class IRGenerator(ASTVisitor):
             stmt.accept(self)
 
     def visit_var_decl(self, node: VarDeclStmt) -> None:
-        target = self._storage_name(node, node.name)
         if node.init_expr is not None:
-            expr_res = node.init_expr.accept(self)
-            # 字面量直接生成常量赋值
-            if isinstance(node.init_expr, (IntLiteralExpr, BoolLiteralExpr)):
-                self.emit(TACInstruction(
-                    op=TACOp.ASSIGN_CONST,
-                    result=target,
-                    arg1=expr_res
-                ))
-            else:
-                self.emit(TACInstruction(
-                    op=TACOp.ASSIGN_VAR,
-                    result=target,
-                    arg1=expr_res
-                ))
+            self._emit_assignment(self._storage_name(node, node.name), node.init_expr)
 
     def visit_assign(self, node: AssignStmt) -> None:
-        target = self._storage_name(node, node.name)
-        expr_res = node.expr.accept(self)
-        if isinstance(node.expr, (IntLiteralExpr, BoolLiteralExpr)):
-            self.emit(TACInstruction(
-                op=TACOp.ASSIGN_CONST,
-                result=target,
-                arg1=expr_res
-            ))
-        else:
-            self.emit(TACInstruction(
-                op=TACOp.ASSIGN_VAR,
-                result=target,
-                arg1=expr_res
-            ))
+        self._emit_assignment(self._storage_name(node, node.name), node.expr)
+
+    def _emit_assignment(self, target: str, expression: Expr) -> None:
+        """声明初始化与普通赋值使用相同的指令选择规则。"""
+        operand = expression.accept(self)
+        op = TACOp.ASSIGN_CONST if isinstance(operand, int) else TACOp.ASSIGN_VAR
+        self.emit(TACInstruction(op, result=target, arg1=operand))
 
     def visit_block(self, node: BlockStmt) -> None:
         for stmt in node.statements:

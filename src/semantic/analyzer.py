@@ -11,7 +11,7 @@ from src.common.errors import SemanticError
 
 
 class SemanticAnalyzer(ASTVisitor):
-    def __init__(self):
+    def __init__(self) -> None:
         self.symbol_table = SymbolTable()
         self.errors: List[SemanticError] = []
         self.initialized: set[str] = set()
