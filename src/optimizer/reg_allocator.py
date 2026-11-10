@@ -3,7 +3,7 @@ Interference Graph Construction and Kempe Graph Coloring Register Allocator.
 Directly implements the graph coloring register allocation explained in class.
 """
 
-from typing import Dict, Set, List, Tuple, Optional
+from typing import Dict, Set, List, Optional
 from src.optimizer.live_variable import LiveVariableAnalyzer
 from src.optimizer.cfg import ControlFlowGraph
 

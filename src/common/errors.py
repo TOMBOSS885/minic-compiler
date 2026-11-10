@@ -23,7 +23,6 @@ class CompilerError(Exception):
         self.stage = stage
 
     def format_diagnostic(self, source_code: Optional[str] = None, filename: str = "source.mc") -> str:
-        loc_str = str(self.location) if self.location else "unknown"
         header = f"[{self.stage} Error] at line {self.location.line}, col {self.location.column}: {self.message}" if self.location else f"[{self.stage} Error]: {self.message}"
         if not source_code or not self.location:
             return header

@@ -4,12 +4,19 @@ Supports optional register mapping provided by register allocators (e.g., Graph 
 """
 
 from typing import Dict, Optional, Any
-from src.common.tac import TACInstruction, TACOp, TACProgram
+from src.common.tac import TACOp, TACProgram
 from src.codegen.target_instr import TargetInstruction, TargetProgram
 from src.optimizer.peephole import PeepholeOptimizer
 
 
 class CodeGenerator:
+    _BINARY_MNEMONICS = {
+        "+": "ADD", "-": "SUB", "*": "MUL", "/": "DIV",
+        "<": "CMP_LT", "<=": "CMP_LE", ">": "CMP_GT", ">=": "CMP_GE",
+        "==": "CMP_EQ", "!=": "CMP_NE", "&&": "AND", "||": "OR",
+    }
+    _UNARY_MNEMONICS = {"-": "NEG", "!": "NOT"}
+
     def __init__(self, reg_map: Optional[Dict[str, str]] = None):
         """
         :param reg_map: Optional map from variable/temp names to physical register names.
@@ -39,22 +46,18 @@ class CodeGenerator:
                 dest = self._resolve(tac.result)
                 left = self._resolve(tac.arg1)
                 right = self._resolve(tac.arg2)
-                op_map = {
-                    "+": "ADD", "-": "SUB", "*": "MUL", "/": "DIV",
-                    "<": "CMP_LT", "<=": "CMP_LE", ">": "CMP_GT", ">=": "CMP_GE",
-                    "==": "CMP_EQ", "!=": "CMP_NE",
-                    "&&": "AND", "||": "OR"
-                }
-                mnemonic = op_map.get(tac.operator, "BINARY_OP")
+                mnemonic = self._BINARY_MNEMONICS.get(tac.operator)
+                if mnemonic is None:
+                    raise ValueError(f"Unsupported TAC binary operator: {tac.operator!r}")
                 prog.add(TargetInstruction(mnemonic, dest, left, right))
 
             elif tac.op == TACOp.UNARY:
                 dest = self._resolve(tac.result)
                 operand = self._resolve(tac.arg1)
-                if tac.operator == "-":
-                    prog.add(TargetInstruction("NEG", dest, operand))
-                elif tac.operator == "!":
-                    prog.add(TargetInstruction("NOT", dest, operand))
+                mnemonic = self._UNARY_MNEMONICS.get(tac.operator)
+                if mnemonic is None:
+                    raise ValueError(f"Unsupported TAC unary operator: {tac.operator!r}")
+                prog.add(TargetInstruction(mnemonic, dest, operand))
 
             elif tac.op == TACOp.CJMP:
                 cond = self._resolve(tac.result)

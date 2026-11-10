@@ -11,9 +11,9 @@ Strictly adheres to the unified TAC instruction specification:
   print x
 """
 
-from typing import List, Optional, Any
+from typing import List
 from src.common.ast_nodes import (
-    ASTVisitor, Program, Stmt, Expr, VarDeclStmt, AssignStmt, BlockStmt,
+    ASTVisitor, Program, VarDeclStmt, AssignStmt, BlockStmt,
     IfStmt, WhileStmt, PrintStmt, BinaryExpr, UnaryExpr,
     VarExpr, IntLiteralExpr, BoolLiteralExpr
 )

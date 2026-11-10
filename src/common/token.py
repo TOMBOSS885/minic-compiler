@@ -2,7 +2,7 @@
 Token definition and TokenTypes for MiniC.
 """
 
-from enum import Enum, auto
+from enum import Enum
 from dataclasses import dataclass
 from typing import Any
 from src.common.errors import SourceLocation

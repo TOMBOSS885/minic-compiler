@@ -4,10 +4,10 @@ Faithfully implements the forward dataflow equations and fixed-point iteration
 from the classroom lecture.
 """
 
-from typing import Dict, Set, List, Tuple, Optional, Any
+from typing import Dict, Set, List, Tuple, Optional
 from dataclasses import dataclass
 from src.common.tac import TACInstruction, TACOp, TACProgram
-from src.optimizer.cfg import ControlFlowGraph, BasicBlock
+from src.optimizer.cfg import ControlFlowGraph
 
 
 @dataclass
@@ -116,10 +116,12 @@ class ReachingDefinitionsAnalyzer:
                 elif instr.op == TACOp.BINARY:
                     if isinstance(instr.arg1, str):
                         c1 = self._find_single_constant_def(instr.arg1, current_in)
-                        if c1 is not None: instr.arg1 = c1
+                        if c1 is not None:
+                            instr.arg1 = c1
                     if isinstance(instr.arg2, str):
                         c2 = self._find_single_constant_def(instr.arg2, current_in)
-                        if c2 is not None: instr.arg2 = c2
+                        if c2 is not None:
+                            instr.arg2 = c2
 
                     # Constant Folding: if both operands are int literals
                     if isinstance(instr.arg1, int) and isinstance(instr.arg2, int):
@@ -133,7 +135,8 @@ class ReachingDefinitionsAnalyzer:
                 elif instr.op == TACOp.UNARY:
                     if isinstance(instr.arg1, str):
                         c = self._find_single_constant_def(instr.arg1, current_in)
-                        if c is not None: instr.arg1 = c
+                        if c is not None:
+                            instr.arg1 = c
                     if isinstance(instr.arg1, int):
                         folded_val = self._eval_const_unary(instr.operator, instr.arg1)
                         if folded_val is not None:
@@ -165,9 +168,12 @@ class ReachingDefinitionsAnalyzer:
         return None
 
     def _eval_const_binary(self, op: str, left: int, right: int) -> Optional[int]:
-        if op == "+": return left + right
-        if op == "-": return left - right
-        if op == "*": return left * right
+        if op == "+":
+            return left + right
+        if op == "-":
+            return left - right
+        if op == "*":
+            return left * right
         if op == "/":
             if right == 0:
                 return None
@@ -175,17 +181,27 @@ class ReachingDefinitionsAnalyzer:
             # based form loses precision and can overflow for large literals.
             quotient = abs(left) // abs(right)
             return -quotient if (left < 0) != (right < 0) else quotient
-        if op == "<": return 1 if left < right else 0
-        if op == "<=": return 1 if left <= right else 0
-        if op == ">": return 1 if left > right else 0
-        if op == ">=": return 1 if left >= right else 0
-        if op == "==": return 1 if left == right else 0
-        if op == "!=": return 1 if left != right else 0
-        if op == "&&": return 1 if (left != 0 and right != 0) else 0
-        if op == "||": return 1 if (left != 0 or right != 0) else 0
+        if op == "<":
+            return 1 if left < right else 0
+        if op == "<=":
+            return 1 if left <= right else 0
+        if op == ">":
+            return 1 if left > right else 0
+        if op == ">=":
+            return 1 if left >= right else 0
+        if op == "==":
+            return 1 if left == right else 0
+        if op == "!=":
+            return 1 if left != right else 0
+        if op == "&&":
+            return 1 if (left != 0 and right != 0) else 0
+        if op == "||":
+            return 1 if (left != 0 or right != 0) else 0
         return None
 
     def _eval_const_unary(self, op: str, operand: int) -> Optional[int]:
-        if op == "-": return -operand
-        if op == "!": return 0 if operand != 0 else 1
+        if op == "-":
+            return -operand
+        if op == "!":
+            return 0 if operand != 0 else 1
         return None

@@ -7,7 +7,7 @@ from src.lexer.lexer import Lexer
 from src.parser.parser import Parser
 from src.parser.ast_printer import ASTPrinter
 from src.common.ast_nodes import (
-    Program, VarDeclStmt, AssignStmt, IfStmt, WhileStmt, BinaryExpr, IntLiteralExpr
+    Program, VarDeclStmt, AssignStmt, WhileStmt, BinaryExpr
 )
 from src.common.errors import SyntaxError
 

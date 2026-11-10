@@ -8,6 +8,8 @@ from src.parser.parser import Parser
 from src.semantic.analyzer import SemanticAnalyzer
 from src.ir.ir_generator import IRGenerator
 from src.codegen.code_generator import CodeGenerator
+from src.codegen.target_instr import TargetInstruction, TargetProgram
+from src.common.tac import TACInstruction, TACOp, TACProgram
 from src.vm.virtual_machine import VirtualMachine
 
 
@@ -62,6 +64,18 @@ class TestBackend(unittest.TestCase):
         code = "int a = -7 / 2; int b = 7 / -2; print(a); print(b);"
         res = self._compile_and_run(code)
         self.assertEqual(res.stdout.splitlines(), ["-3", "-3"])
+
+    def test_backend_rejects_unknown_tac_operator(self):
+        tac = TACProgram([
+            TACInstruction(TACOp.BINARY, result="t0", arg1=1, arg2=2, operator="??")
+        ])
+        with self.assertRaises(ValueError):
+            CodeGenerator().generate(tac)
+
+    def test_vm_rejects_unknown_instruction(self):
+        program = TargetProgram([TargetInstruction("NOT_A_REAL_OPCODE")])
+        with self.assertRaises(RuntimeError):
+            VirtualMachine().run(program)
 
 
 if __name__ == "__main__":

@@ -4,9 +4,8 @@ Formats errors with ANSI color, line numbers, and caret/tilde underlines.
 Accurately aligns gutters and visual columns (including tab expansion).
 """
 
-import sys
 from typing import Optional
-from src.common.errors import CompilerError, SourceLocation
+from src.common.errors import CompilerError
 
 
 class Colors:
@@ -29,12 +28,10 @@ class DiagnosticReporter:
         use_color: bool = True
     ) -> str:
         red = Colors.RED if use_color else ""
-        yellow = Colors.YELLOW if use_color else ""
         blue = Colors.BLUE if use_color else ""
         bold = Colors.BOLD if use_color else ""
         reset = Colors.RESET if use_color else ""
 
-        loc_str = str(err.location) if err.location else "unknown"
         stage_badge = f"{red}{bold}error[{err.stage.lower()}]{reset}"
         title = f"{stage_badge}: {bold}{err.message}{reset}"
 

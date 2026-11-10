@@ -141,7 +141,7 @@ class Parser:
 
     def _parse_assignment(self) -> AssignStmt:
         name_tok = self._advance()  # identifier
-        assign_tok = self._consume(TokenType.ASSIGN, "Expected '=' in assignment")
+        self._consume(TokenType.ASSIGN, "Expected '=' in assignment")
         expr = self._parse_expression()
         self._consume_semicolon("Expected ';' after assignment")
         return AssignStmt(name_tok.value, expr, name_tok.location)

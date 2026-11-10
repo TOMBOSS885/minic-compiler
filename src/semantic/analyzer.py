@@ -3,14 +3,14 @@ Semantic Analyzer for MiniC.
 Performs independent type checking, scope management, and symbol table construction based on AST.
 """
 
-from typing import Optional, List
+from typing import List
 from src.common.ast_nodes import (
-    ASTVisitor, Program, Stmt, Expr, VarDeclStmt, AssignStmt, BlockStmt,
+    ASTVisitor, Program, VarDeclStmt, AssignStmt, BlockStmt,
     IfStmt, WhileStmt, PrintStmt, BinaryExpr, UnaryExpr,
     VarExpr, IntLiteralExpr, BoolLiteralExpr
 )
 from src.common.symbol import Symbol, SymbolTable
-from src.common.errors import SemanticError, SourceLocation
+from src.common.errors import SemanticError
 
 
 class SemanticAnalyzer(ASTVisitor):

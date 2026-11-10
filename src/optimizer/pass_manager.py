@@ -4,7 +4,7 @@ constant propagation, dead code elimination, and graph coloring register allocat
 """
 
 import copy
-from typing import Tuple, Dict, Any
+from typing import Tuple, Dict
 from src.common.tac import TACProgram
 from src.optimizer.cfg import ControlFlowGraph
 from src.optimizer.reaching_def import ReachingDefinitionsAnalyzer
@@ -31,9 +31,6 @@ class OptimizationReport:
 
 
 class Optimizer:
-    def __init__(self):
-        pass
-
     def optimize(self, tac_prog: TACProgram) -> Tuple[TACProgram, Dict[str, str], OptimizationReport]:
         raw_count = len(tac_prog.instructions)
 

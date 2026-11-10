@@ -122,27 +122,33 @@ class Lexer:
             next_ch = self._peek(1)
             two_chars = ch + (next_ch if next_ch else "")
             if two_chars == "==":
-                self._advance(); self._advance()
+                self._advance()
+                self._advance()
                 tokens.append(Token(TokenType.EQ, "==", loc))
                 continue
             elif two_chars == "!=":
-                self._advance(); self._advance()
+                self._advance()
+                self._advance()
                 tokens.append(Token(TokenType.NE, "!=", loc))
                 continue
             elif two_chars == "<=":
-                self._advance(); self._advance()
+                self._advance()
+                self._advance()
                 tokens.append(Token(TokenType.LE, "<=", loc))
                 continue
             elif two_chars == ">=":
-                self._advance(); self._advance()
+                self._advance()
+                self._advance()
                 tokens.append(Token(TokenType.GE, ">=", loc))
                 continue
             elif two_chars == "&&":
-                self._advance(); self._advance()
+                self._advance()
+                self._advance()
                 tokens.append(Token(TokenType.AND, "&&", loc))
                 continue
             elif two_chars == "||":
-                self._advance(); self._advance()
+                self._advance()
+                self._advance()
                 tokens.append(Token(TokenType.OR, "||", loc))
                 continue
 

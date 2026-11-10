@@ -6,7 +6,7 @@ and variable liveness tracking as explained in the classroom lecture.
 
 from typing import Dict, Set, List, Tuple
 from src.common.tac import TACInstruction, TACOp, TACProgram
-from src.optimizer.cfg import ControlFlowGraph, BasicBlock
+from src.optimizer.cfg import ControlFlowGraph
 
 
 class LiveVariableAnalyzer:
@@ -72,7 +72,7 @@ class LiveVariableAnalyzer:
         Crucial for building the Interference Graph!
         """
         _, out_bb = self.run_fixed_point_analysis()
-        statement_liveness = []
+        statement_liveness: List[Tuple[TACInstruction, Set[str], Set[str]]] = []
 
         for bb in self.cfg.blocks:
             current_out = set(out_bb[bb.block_id])
@@ -97,7 +97,7 @@ class LiveVariableAnalyzer:
         stmt_liveness = self.compute_statement_liveness()
         optimized_instructions: List[TACInstruction] = []
 
-        for instr, in_vars, out_vars in stmt_liveness:
+        for instr, _in_vars, out_vars in stmt_liveness:
             defined = instr.get_def()
             # If instruction defines a variable, but that variable is NOT live at OUT,
             # and it's a simple assignment/binary/unary, it's dead code!

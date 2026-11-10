@@ -12,7 +12,7 @@ from typing import List, TYPE_CHECKING
 from src.common.tac import TACInstruction, TACOp, TACProgram
 
 if TYPE_CHECKING:
-    from src.codegen.target_instr import TargetInstruction, TargetProgram
+    from src.codegen.target_instr import TargetProgram
 
 
 class PeepholeOptimizer:
@@ -42,68 +42,100 @@ class PeepholeOptimizer:
                     if op == "+":
                         if a2 == 0:
                             new_instrs.append(TACInstruction(TACOp.ASSIGN_VAR, result=res, arg1=a1))
-                            changed = True; i += 1; continue
+                            changed = True
+                            i += 1
+                            continue
                         elif a1 == 0:
                             new_instrs.append(TACInstruction(TACOp.ASSIGN_VAR, result=res, arg1=a2))
-                            changed = True; i += 1; continue
+                            changed = True
+                            i += 1
+                            continue
 
                     # Subtraction with 0: x = y - 0 -> x = y
                     elif op == "-":
                         if a2 == 0:
                             new_instrs.append(TACInstruction(TACOp.ASSIGN_VAR, result=res, arg1=a1))
-                            changed = True; i += 1; continue
+                            changed = True
+                            i += 1
+                            continue
                         elif a1 == a2:
                             # x = y - y -> x = 0
                             new_instrs.append(TACInstruction(TACOp.ASSIGN_CONST, result=res, arg1=0))
-                            changed = True; i += 1; continue
+                            changed = True
+                            i += 1
+                            continue
 
                     # Multiplication by 0 or 1
                     elif op == "*":
                         if a1 == 0 or a2 == 0:
                             new_instrs.append(TACInstruction(TACOp.ASSIGN_CONST, result=res, arg1=0))
-                            changed = True; i += 1; continue
+                            changed = True
+                            i += 1
+                            continue
                         elif a1 == 1:
                             new_instrs.append(TACInstruction(TACOp.ASSIGN_VAR, result=res, arg1=a2))
-                            changed = True; i += 1; continue
+                            changed = True
+                            i += 1
+                            continue
                         elif a2 == 1:
                             new_instrs.append(TACInstruction(TACOp.ASSIGN_VAR, result=res, arg1=a1))
-                            changed = True; i += 1; continue
+                            changed = True
+                            i += 1
+                            continue
                         # Strength reduction: x = y * 2 -> x = y + y (addition is faster than multiplication)
                         elif a2 == 2:
                             new_instrs.append(TACInstruction(TACOp.BINARY, result=res, arg1=a1, arg2=a1, operator="+"))
-                            changed = True; i += 1; continue
+                            changed = True
+                            i += 1
+                            continue
                         elif a1 == 2:
                             new_instrs.append(TACInstruction(TACOp.BINARY, result=res, arg1=a2, arg2=a2, operator="+"))
-                            changed = True; i += 1; continue
+                            changed = True
+                            i += 1
+                            continue
 
                     # Division by 1: x = y / 1 -> x = y
                     elif op == "/":
                         if a2 == 1:
                             new_instrs.append(TACInstruction(TACOp.ASSIGN_VAR, result=res, arg1=a1))
-                            changed = True; i += 1; continue
+                            changed = True
+                            i += 1
+                            continue
 
                     # Logical identities
                     elif op == "&&":
                         if a1 == 0 or a2 == 0:
                             new_instrs.append(TACInstruction(TACOp.ASSIGN_CONST, result=res, arg1=0))
-                            changed = True; i += 1; continue
+                            changed = True
+                            i += 1
+                            continue
                         elif a1 == 1:
                             new_instrs.append(TACInstruction(TACOp.ASSIGN_VAR, result=res, arg1=a2))
-                            changed = True; i += 1; continue
+                            changed = True
+                            i += 1
+                            continue
                         elif a2 == 1:
                             new_instrs.append(TACInstruction(TACOp.ASSIGN_VAR, result=res, arg1=a1))
-                            changed = True; i += 1; continue
+                            changed = True
+                            i += 1
+                            continue
 
                     elif op == "||":
                         if a1 == 1 or a2 == 1:
                             new_instrs.append(TACInstruction(TACOp.ASSIGN_CONST, result=res, arg1=1))
-                            changed = True; i += 1; continue
+                            changed = True
+                            i += 1
+                            continue
                         elif a1 == 0:
                             new_instrs.append(TACInstruction(TACOp.ASSIGN_VAR, result=res, arg1=a2))
-                            changed = True; i += 1; continue
+                            changed = True
+                            i += 1
+                            continue
                         elif a2 == 0:
                             new_instrs.append(TACInstruction(TACOp.ASSIGN_VAR, result=res, arg1=a1))
-                            changed = True; i += 1; continue
+                            changed = True
+                            i += 1
+                            continue
 
                 # 2. Redundant Jump to next immediate label: Jmp L followed by Label L
                 if instr.op == TACOp.JMP:

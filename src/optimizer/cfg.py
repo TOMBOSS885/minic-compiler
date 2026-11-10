@@ -86,7 +86,9 @@ class ControlFlowGraph:
         for b_id, bb in enumerate(blocks):
             if bb.is_empty():
                 continue
-            term = bb.get_terminator()
+            # The empty-block case was handled above, so this access is safe
+            # and keeps the terminator type concrete for the edge rules.
+            term = bb.instructions[-1]
 
             if term.op == TACOp.CJMP:
                 t_bid = label_to_block_id.get(term.label_true)

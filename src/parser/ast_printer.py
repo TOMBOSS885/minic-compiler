@@ -3,9 +3,9 @@ AST Formatter and Visualizer: converts AST nodes into structured text trees or J
 """
 
 import json
-from typing import Any, Dict, List
+from typing import List
 from src.common.ast_nodes import (
-    Program, Stmt, Expr, VarDeclStmt, AssignStmt, BlockStmt,
+    Program, VarDeclStmt, AssignStmt, BlockStmt,
     IfStmt, WhileStmt, PrintStmt, BinaryExpr, UnaryExpr,
     VarExpr, IntLiteralExpr, BoolLiteralExpr, ASTNode
 )

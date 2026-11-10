@@ -3,7 +3,6 @@ Abstract Syntax Tree (AST) node definitions for MiniC.
 """
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass, field
 from typing import List, Optional, Any, Dict
 from src.common.errors import SourceLocation
 

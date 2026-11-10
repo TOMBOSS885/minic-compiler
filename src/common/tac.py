@@ -11,9 +11,9 @@ Strictly conforms to the task requirements:
   print x (extension)
 """
 
-from enum import Enum, auto
+from enum import Enum
 from dataclasses import dataclass
-from typing import Optional, List, Dict, Any, Set
+from typing import Optional, List, Any, Set
 
 
 class TACOp(Enum):

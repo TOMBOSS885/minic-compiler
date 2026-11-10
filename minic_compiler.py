@@ -131,7 +131,7 @@ class MiniCCompiler:
         # 7. Execution Result
         if self.vm_result:
             with open(os.path.join(output_dir, f"{base_name}.result.txt"), "w", encoding="utf-8") as f:
-                f.write(f"=== Virtual Machine Execution Result ===\n")
+                f.write("=== Virtual Machine Execution Result ===\n")
                 f.write(f"Cycles Executed: {self.vm_result.cycles}\n")
                 f.write(f"Halted Normally: {self.vm_result.halted_normally}\n")
                 f.write(f"Final Registers / Variables: {self.vm_result.registers}\n")

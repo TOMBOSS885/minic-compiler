@@ -6,9 +6,9 @@ Features:
 - Label targets pre-resolved to integer program counters
 """
 
-from typing import Dict, List, Any, Optional, Tuple
+from typing import Dict, List, Any, Tuple
 from dataclasses import dataclass
-from src.codegen.target_instr import TargetProgram, TargetInstruction
+from src.codegen.target_instr import TargetProgram
 
 
 @dataclass
@@ -105,7 +105,12 @@ class VirtualMachine:
         # Pass 2: Decode all instructions into fast structs
         decoded: List[DecodedInstruction] = []
         for idx, instr in enumerate(instructions):
-            op_code = OPCODE_MAP.get(instr.mnemonic, OP_HALT)
+            try:
+                op_code = OPCODE_MAP[instr.mnemonic]
+            except KeyError as exc:
+                raise RuntimeError(
+                    f"Unknown target instruction mnemonic: {instr.mnemonic!r}"
+                ) from exc
 
             dest_id = -1
             if instr.arg1 is not None and op_code not in (OP_JMP, OP_LABEL, OP_PRINT, OP_CJMP):
@@ -130,10 +135,20 @@ class VirtualMachine:
                 a1_val, a1_is_reg = self._parse_const_or_reg(instr.arg2, reg_to_id)
             elif op_code == OP_CJMP:
                 a1_val, a1_is_reg = self._parse_const_or_reg(instr.arg1, reg_to_id)
-                t_pc1 = label_to_pc.get(str(instr.arg2), idx + 1)
-                t_pc2 = label_to_pc.get(str(instr.arg3), idx + 1)
+                try:
+                    t_pc1 = label_to_pc[str(instr.arg2)]
+                    t_pc2 = label_to_pc[str(instr.arg3)]
+                except KeyError as exc:
+                    raise RuntimeError(
+                        f"Unknown conditional jump target in instruction {idx}"
+                    ) from exc
             elif op_code == OP_JMP:
-                t_pc1 = label_to_pc.get(str(instr.arg1), idx + 1)
+                try:
+                    t_pc1 = label_to_pc[str(instr.arg1)]
+                except KeyError as exc:
+                    raise RuntimeError(
+                        f"Unknown jump target {instr.arg1!r} in instruction {idx}"
+                    ) from exc
             elif op_code == OP_PRINT:
                 a1_val, a1_is_reg = self._parse_const_or_reg(instr.arg1, reg_to_id)
 
