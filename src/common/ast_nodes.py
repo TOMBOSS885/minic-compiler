@@ -3,8 +3,12 @@ Abstract Syntax Tree (AST) node definitions for MiniC.
 """
 
 from abc import ABC, abstractmethod
+from typing import TYPE_CHECKING
 from typing import List, Optional, Any, Dict
 from src.common.errors import SourceLocation
+
+if TYPE_CHECKING:
+    from src.common.symbol import Symbol
 
 
 class ASTNode(ABC):
@@ -53,6 +57,7 @@ class VarDeclStmt(Stmt):
         self.var_type = var_type
         self.name = name
         self.init_expr = init_expr
+        self.symbol: Optional["Symbol"] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -72,6 +77,7 @@ class AssignStmt(Stmt):
         super().__init__(location)
         self.name = name
         self.expr = expr
+        self.symbol: Optional["Symbol"] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -199,6 +205,7 @@ class VarExpr(Expr):
     def __init__(self, name: str, location: SourceLocation):
         super().__init__(location)
         self.name = name
+        self.symbol: Optional["Symbol"] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return {

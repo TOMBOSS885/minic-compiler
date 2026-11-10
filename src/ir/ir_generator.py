@@ -39,6 +39,12 @@ class IRGenerator(ASTVisitor):
     def emit(self, instr: TACInstruction) -> None:
         self.instructions.append(instr)
 
+    @staticmethod
+    def _storage_name(node: object, fallback: str) -> str:
+        """Use semantic symbol resolution when available, with a safe fallback."""
+        symbol = getattr(node, "symbol", None)
+        return symbol.storage_name if symbol is not None else fallback
+
     def generate(self, ast: Program) -> TACProgram:
         # Keep generation deterministic when the same generator is reused.
         self.instructions.clear()
@@ -55,34 +61,36 @@ class IRGenerator(ASTVisitor):
             stmt.accept(self)
 
     def visit_var_decl(self, node: VarDeclStmt) -> None:
+        target = self._storage_name(node, node.name)
         if node.init_expr is not None:
             expr_res = node.init_expr.accept(self)
             # If literal, emit x = n
             if isinstance(node.init_expr, (IntLiteralExpr, BoolLiteralExpr)):
                 self.emit(TACInstruction(
                     op=TACOp.ASSIGN_CONST,
-                    result=node.name,
+                    result=target,
                     arg1=expr_res
                 ))
             else:
                 self.emit(TACInstruction(
                     op=TACOp.ASSIGN_VAR,
-                    result=node.name,
+                    result=target,
                     arg1=expr_res
                 ))
 
     def visit_assign(self, node: AssignStmt) -> None:
+        target = self._storage_name(node, node.name)
         expr_res = node.expr.accept(self)
         if isinstance(node.expr, (IntLiteralExpr, BoolLiteralExpr)):
             self.emit(TACInstruction(
                 op=TACOp.ASSIGN_CONST,
-                result=node.name,
+                result=target,
                 arg1=expr_res
             ))
         else:
             self.emit(TACInstruction(
                 op=TACOp.ASSIGN_VAR,
-                result=node.name,
+                result=target,
                 arg1=expr_res
             ))
 
@@ -168,7 +176,7 @@ class IRGenerator(ASTVisitor):
         return temp
 
     def visit_var(self, node: VarExpr) -> str:
-        return node.name
+        return self._storage_name(node, node.name)
 
     def visit_int_literal(self, node: IntLiteralExpr) -> int:
         return node.value

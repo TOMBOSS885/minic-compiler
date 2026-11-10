@@ -1,209 +1,378 @@
-"""
-MiniC Interactive Compiler Playground (Streamlit Web Application).
-Provides a full Godbolt-style interactive visualizer for the entire compilation pipeline.
-"""
+"""Streamlit workbench for exploring every MiniC compilation stage."""
+
+from pathlib import Path
+import sys
+from typing import Any, Dict, Optional, Tuple
 
 import streamlit as st
-import os
-import sys
 
-# Ensure root directory is on sys.path
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+# Allow the app to be started from any working directory.
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
+# Imports intentionally follow the path setup above for direct Streamlit runs.
+# ruff: noqa: E402
 
-from src.lexer.lexer import Lexer
-from src.parser.parser import Parser
-from src.parser.ast_printer import ASTPrinter
-from src.semantic.analyzer import SemanticAnalyzer
-from src.ir.ir_generator import IRGenerator
-from src.optimizer.pass_manager import Optimizer
-from src.optimizer.cfg import ControlFlowGraph
-from src.optimizer.reg_allocator import InterferenceGraph
 from src.codegen.code_generator import CodeGenerator
-from src.vm.virtual_machine import VirtualMachine
-from src.diagnostic import DiagnosticReporter
 from src.common.errors import CompilerError
+from src.diagnostic import DiagnosticReporter
+from src.ir.ir_generator import IRGenerator
+from src.lexer.lexer import Lexer
+from src.optimizer.cfg import ControlFlowGraph
+from src.optimizer.pass_manager import Optimizer
+from src.parser.ast_printer import ASTPrinter
+from src.parser.parser import Parser
+from src.semantic.analyzer import SemanticAnalyzer
+from src.vm.virtual_machine import VirtualMachine
 
-st.set_page_config(page_title="MiniC Compiler Explorer", layout="wide", page_icon="⚡")
 
-st.title("⚡ MiniC 简化编译器：交互式全流程可视化工作台")
-st.markdown(
-    "*基于《编译原理课程设计》与课堂数据流分析算法（到达定义、活跃变量、图着色寄存器分配）构建*"
+st.set_page_config(
+    page_title="MiniC Compiler Explorer",
+    layout="wide",
+    page_icon="⚡",
 )
 
-# Sidebar: Preset selector & Controls
-st.sidebar.header("📁 示例测试用例")
-presets = {
-    "用例 1: 变量声明与算术/逻辑复合运算": """// Case 1: 变量声明与算术逻辑复合运算
-int a = 12;
-int b = 4;
-int c = a + b * 2 - 8 / 4;
-bool flag1 = (c > 15) && (b == 4);
-bool flag2 = !flag1 || (a <= 10);
+CASE_DESCRIPTIONS = {
+    "01_var_and_expr": "变量声明、算术和逻辑表达式",
+    "02_if_else_branch": "多层 if-else 分支",
+    "03_while_loop_sum": "while 循环累加",
+    "04_algorithm_fibonacci": "斐波那契数列",
+    "05_optimization_benchmark": "常量传播、死代码消除和寄存器分配",
+    "06_scope_shadowing": "嵌套作用域和变量遮蔽",
+    "07_boolean_unary": "布尔运算和一元算术",
+    "08_nested_control": "嵌套循环与条件控制流",
+    "09_division_edges": "整数除法边界",
+    "10_constant_chain": "链式常量传播",
+    "11_comparison_boundaries": "关系运算边界",
+    "err_01_illegal_char": "非法字符",
+    "err_02_syntax_missing_semi": "缺少分号",
+    "err_03_type_mismatch": "表达式类型不匹配",
+    "err_04_undeclared_var": "赋值使用未声明变量",
+    "err_05_unterminated_comment": "多行注释未闭合",
+    "err_06_malformed_numeric": "非法数字串",
+    "err_07_missing_paren": "条件缺少右括号",
+    "err_08_missing_brace": "代码块缺少右花括号",
+    "err_09_redeclaration": "同作用域重复声明",
+    "err_10_invalid_condition": "条件表达式类型错误",
+    "err_11_declaration_type_mismatch": "声明初始化类型错误",
+    "err_12_undeclared_expression": "表达式使用未声明变量",
+    "err_13_invalid_unary_operand": "一元逻辑运算类型错误",
+    "err_14_runtime_div_zero": "运行时除零",
+    "err_15_illegal_ampersand": "非法单字符运算符",
+}
 
-print(c);
-print(flag1);
-print(flag2);
-""",
-    "用例 2: 多分支嵌套 if-else 分支控制": """// Case 2: 条件分支评级
-int score = 85;
-int grade = 0; // 1: A, 2: B, 3: C, 4: D
+STAGES = [
+    "词法分析",
+    "语法分析",
+    "语义分析",
+    "中间代码生成",
+    "优化与控制流图",
+    "目标代码生成",
+    "虚拟机执行",
+]
 
-if (score >= 90) {
-    grade = 1;
-} else {
-    if (score >= 80) {
-        grade = 2;
-    } else {
-        if (score >= 60) {
-            grade = 3;
-        } else {
-            grade = 4;
+
+def discover_cases(kind: str) -> Dict[str, Dict[str, str]]:
+    """Discover source files so adding a case does not require UI changes."""
+    case_dir = PROJECT_ROOT / "tests" / kind
+    cases: Dict[str, Dict[str, str]] = {}
+    for path in sorted(case_dir.glob("*.mc")):
+        stem = path.stem
+        description = CASE_DESCRIPTIONS.get(stem, "自定义测试案例")
+        label = f"{stem} · {description}"
+        cases[label] = {
+            "path": str(path),
+            "source": path.read_text(encoding="utf-8"),
+            "description": description,
         }
+    return cases
+
+
+def diagnostic_text(error: Exception, source_code: str, filename: str) -> str:
+    """Format compiler errors with source context and runtime errors plainly."""
+    if isinstance(error, CompilerError):
+        return DiagnosticReporter.report(
+            error,
+            source_code,
+            filename=filename,
+            use_color=False,
+        )
+    return f"{type(error).__name__}: {error}"
+
+
+def show_blocked(
+    stage: str,
+    failure: Optional[Tuple[str, Exception]],
+    source_code: str,
+    filename: str,
+) -> None:
+    """Explain why a stage has no output instead of leaving a blank tab."""
+    if failure and failure[0] == stage:
+        st.error(f"{stage}失败")
+        st.code(diagnostic_text(failure[1], source_code, filename), language="text")
+    else:
+        st.info("该阶段尚未执行：前面的阶段已经失败。")
+
+
+def run_pipeline(source_code: str, filename: str, enable_opt: bool) -> Dict[str, Any]:
+    """Run stages independently so the first failing stage is retained."""
+    outputs: Dict[str, Any] = {
+        "status": {stage: {"状态": "未执行", "说明": ""} for stage in STAGES},
+        "failure": None,
+        "tokens": None,
+        "ast": None,
+        "symtab": None,
+        "tac_raw": None,
+        "tac_opt": None,
+        "opt_report": None,
+        "reg_map": None,
+        "cfg": None,
+        "target_prog": None,
+        "vm_res": None,
     }
-}
 
-print(score);
-print(grade);
-""",
-    "用例 3: While 循环累加求和": """// Case 3: While 循环累加求和
-int n = 10;
-int sum = 0;
-int i = 1;
+    def passed(stage: str, detail: str) -> None:
+        outputs["status"][stage] = {"状态": "通过", "说明": detail}
 
-while (i <= n) {
-    sum = sum + i;
-    i = i + 1;
-}
+    def failed(stage: str, error: Exception) -> None:
+        outputs["failure"] = (stage, error)
+        outputs["status"][stage] = {
+            "状态": "失败",
+            "说明": f"{type(error).__name__}: {error}",
+        }
 
-print(n);
-print(sum);
-""",
-    "用例 4 (拓展): 斐波那契数列生成": """// Case 4: 斐波那契数列算法
-int count = 7;
-int f0 = 0;
-int f1 = 1;
-int next = 0;
-int k = 2;
-
-print(f0);
-print(f1);
-
-while (k < count) {
-    next = f0 + f1;
-    print(next);
-    f0 = f1;
-    f1 = next;
-    k = k + 1;
-}
-""",
-    "用例 5 (进阶): 数据流优化与图着色分配": """// Case 5: 常量折叠、死代码消除与图着色测试
-int const_a = 10;
-int const_b = 20;
-int folded = const_a + const_b * 2; // 常量传播并折叠为 50
-
-int dead_x = 999;                   // 无用赋值：死代码！
-int dead_y = dead_x * 2;            // 死代码消除！
-
-int loop_sum = 0;
-int idx = 0;
-while (idx < 5) {
-    loop_sum = loop_sum + idx;
-    idx = idx + 1;
-}
-
-print(folded);
-print(loop_sum);
-"""
-}
-
-selected_preset = st.sidebar.selectbox("选择内置典范程序", list(presets.keys()))
-enable_opt = st.sidebar.checkbox("开启进阶数据流分析与优化 (-O)", value=True)
-
-# Main layout: Left Code Editor, Right Tabbed Outputs
-col_editor, col_viewer = st.columns([1, 1.3])
-
-with col_editor:
-    st.subheader("📝 MiniC 源代码编辑器")
-    source_code = st.text_area(
-        "MiniC Source Code",
-        value=presets[selected_preset],
-        height=480,
-        label_visibility="collapsed"
-    )
-    compile_btn = st.button("🚀 编译并运行 (Run Pipeline)", type="primary")
-
-with col_viewer:
-    st.subheader("🔍 流水线多阶段全景视窗")
-    tab_token, tab_ast, tab_sym, tab_tac, tab_cfg, tab_asm, tab_vm = st.tabs([
-        "1. Token流", "2. AST语法树", "3. 符号表",
-        "4. 三地址码(TAC)", "5. 控制流图(CFG)", "6. 目标代码(ASM)", "7. 虚拟机执行"
-    ])
+    def skip_remaining() -> None:
+        failure = outputs["failure"]
+        if failure is None:
+            return
+        failed_index = STAGES.index(failure[0])
+        for stage in STAGES[failed_index + 1 :]:
+            outputs["status"][stage] = {
+                "状态": "未执行",
+                "说明": f"等待{failure[0]}通过",
+            }
 
     try:
-        # Lexer
-        tokens = Lexer(source_code).tokenize()
-        with tab_token:
-            token_rows = [{"Line": t.location.line, "Col": t.location.column, "Type": t.type.name, "Value": str(t.value)} for t in tokens]
-            st.dataframe(token_rows, use_container_width=True, height=400)
+        outputs["tokens"] = Lexer(source_code).tokenize()
+        passed("词法分析", f"识别 {len(outputs['tokens'])} 个 Token")
+    except Exception as error:
+        failed("词法分析", error)
+        skip_remaining()
+        return outputs
 
-        # Parser
-        ast = Parser(tokens, source_code).parse()
-        with tab_ast:
-            st.code(ASTPrinter.to_text_tree(ast), language="text")
-            with st.expander("查看 JSON 结构"):
-                st.json(ast.to_dict())
+    try:
+        outputs["ast"] = Parser(outputs["tokens"], source_code).parse()
+        passed("语法分析", f"构造 {len(outputs['ast'].statements)} 个顶层语句")
+    except Exception as error:
+        failed("语法分析", error)
+        skip_remaining()
+        return outputs
 
-        # Semantic
-        symtab = SemanticAnalyzer().analyze(ast)
-        with tab_sym:
-            st.code(symtab.format_tabular(), language="text")
+    try:
+        outputs["symtab"] = SemanticAnalyzer().analyze(outputs["ast"])
+        passed("语义分析", f"建立 {len(outputs['symtab'].all_scopes)} 个作用域")
+    except Exception as error:
+        failed("语义分析", error)
+        skip_remaining()
+        return outputs
 
-        # IR Gen
-        tac_raw = IRGenerator().generate(ast)
-        active_tac = tac_raw
-        reg_map = None
+    try:
+        outputs["tac_raw"] = IRGenerator().generate(outputs["ast"])
+        passed("中间代码生成", f"生成 {len(outputs['tac_raw'].instructions)} 条 TAC")
+    except Exception as error:
+        failed("中间代码生成", error)
+        skip_remaining()
+        return outputs
 
-        if enable_opt:
-            opt = Optimizer()
-            tac_opt, reg_map, opt_report = opt.optimize(tac_raw)
-            active_tac = tac_opt
+    active_tac = outputs["tac_raw"]
+    if enable_opt:
+        try:
+            (
+                outputs["tac_opt"],
+                outputs["reg_map"],
+                outputs["opt_report"],
+            ) = Optimizer().optimize(outputs["tac_raw"])
+            active_tac = outputs["tac_opt"]
+            outputs["cfg"] = ControlFlowGraph.build(active_tac)
+            passed(
+                "优化与控制流图",
+                f"{len(active_tac.instructions)} 条 TAC，{len(outputs['cfg'].blocks)} 个基本块",
+            )
+        except Exception as error:
+            failed("优化与控制流图", error)
+            skip_remaining()
+            return outputs
+    else:
+        try:
+            outputs["cfg"] = ControlFlowGraph.build(active_tac)
+            passed("优化与控制流图", f"已跳过优化，构造 {len(outputs['cfg'].blocks)} 个基本块")
+        except Exception as error:
+            failed("优化与控制流图", error)
+            skip_remaining()
+            return outputs
 
-        with tab_tac:
-            if enable_opt:
-                col_tac1, col_tac2 = st.columns(2)
-                with col_tac1:
-                    st.caption("原始三地址码 (Raw TAC)")
-                    st.code(tac_raw.to_string(), language="text")
-                with col_tac2:
-                    st.caption("优化后三地址码 (Optimized TAC)")
-                    st.code(tac_opt.to_string(), language="text")
-                st.success(opt_report.summary())
-                st.info(f"**图着色寄存器分配表**：`{reg_map}`")
-            else:
-                st.code(tac_raw.to_string(), language="text")
+    try:
+        outputs["target_prog"] = CodeGenerator(reg_map=outputs["reg_map"]).generate(active_tac)
+        passed("目标代码生成", f"生成 {len(outputs['target_prog'].instructions)} 条目标指令")
+    except Exception as error:
+        failed("目标代码生成", error)
+        skip_remaining()
+        return outputs
 
-        with tab_cfg:
-            cfg = ControlFlowGraph.build(active_tac)
-            st.caption("基本块控制流图 (CFG Graphviz)")
-            st.graphviz_chart(cfg.to_dot())
+    try:
+        outputs["vm_res"] = VirtualMachine().run(outputs["target_prog"])
+        passed("虚拟机执行", f"执行 {outputs['vm_res'].cycles} 个时钟周期")
+    except Exception as error:
+        failed("虚拟机执行", error)
+        skip_remaining()
 
-        # CodeGen
-        code_gen = CodeGenerator(reg_map=reg_map)
-        target_prog = code_gen.generate(active_tac)
-        with tab_asm:
-            st.code(target_prog.to_string(), language="assembly")
+    return outputs
 
-        # Virtual Machine
-        vm = VirtualMachine()
-        vm_res = vm.run(target_prog)
-        with tab_vm:
-            st.markdown("### 🖥️ 控制台标准输出 (Stdout)")
-            if vm_res.stdout.strip():
-                st.code(vm_res.stdout, language="text")
-            else:
-                st.info("程序正常执行结束，无标准输出。")
-            st.metric("执行时钟周期 (Cycles)", vm_res.cycles)
-            st.json(vm_res.registers)
 
-    except CompilerError as e:
-        st.error(DiagnosticReporter.report(e, source_code, filename="playground.mc", use_color=False))
+st.title("⚡ MiniC 简化编译器：交互式全流程可视化工作台")
+st.markdown("*逐阶段查看 MiniC 从源码到虚拟机执行的完整过程，并定位错误发生阶段。*")
+
+correct_cases = discover_cases("correct")
+error_cases = discover_cases("error")
+
+with st.sidebar:
+    st.header("📁 测试案例")
+    category = st.radio("案例类型", ["正确案例", "错误案例"], horizontal=True)
+    case_map = correct_cases if category == "正确案例" else error_cases
+    if not case_map:
+        st.error("没有发现测试案例文件。")
+        st.stop()
+    selected_label = st.selectbox("选择案例", list(case_map))
+    selected_case = case_map[selected_label]
+    enable_opt = st.checkbox("开启数据流优化 (-O)", value=True)
+    st.caption(f"文件：{Path(selected_case['path']).relative_to(PROJECT_ROOT)}")
+    st.caption(f"说明：{selected_case['description']}")
+    st.info("切换案例或修改源码后，页面会自动重新运行流水线。")
+
+source_code = st.text_area(
+    "MiniC 源代码编辑器",
+    value=selected_case["source"],
+    height=430,
+    key=f"source_{category}_{Path(selected_case['path']).stem}",
+)
+
+outputs = run_pipeline(
+    source_code,
+    Path(selected_case["path"]).name,
+    enable_opt,
+)
+failure = outputs["failure"]
+
+if failure:
+    st.error(f"流水线在【{failure[0]}】阶段停止：{type(failure[1]).__name__}")
+else:
+    st.success("流水线已完成：所有阶段通过。")
+
+(
+    tab_token,
+    tab_ast,
+    tab_sym,
+    tab_tac,
+    tab_cfg,
+    tab_asm,
+    tab_vm,
+    tab_diag,
+) = st.tabs([
+    "1. Token 流",
+    "2. AST 语法树",
+    "3. 符号表",
+    "4. 三地址码 TAC",
+    "5. 控制流图 CFG",
+    "6. 目标代码 ASM",
+    "7. 虚拟机执行",
+    "8. 阶段诊断",
+])
+
+with tab_token:
+    if outputs["tokens"] is not None:
+        rows = [
+            {
+                "行": token.location.line,
+                "列": token.location.column,
+                "类型": token.type.name,
+                "值": str(token.value),
+            }
+            for token in outputs["tokens"]
+        ]
+        st.dataframe(rows, use_container_width=True, height=400)
+    else:
+        show_blocked("词法分析", failure, source_code, selected_case["path"])
+
+with tab_ast:
+    if outputs["ast"] is not None:
+        st.code(ASTPrinter.to_text_tree(outputs["ast"]), language="text")
+        with st.expander("查看 JSON 结构"):
+            st.json(outputs["ast"].to_dict())
+    else:
+        show_blocked("语法分析", failure, source_code, selected_case["path"])
+
+with tab_sym:
+    if outputs["symtab"] is not None:
+        st.code(outputs["symtab"].format_tabular(), language="text")
+    else:
+        show_blocked("语义分析", failure, source_code, selected_case["path"])
+
+with tab_tac:
+    if outputs["tac_raw"] is not None:
+        if enable_opt and outputs["tac_opt"] is not None:
+            raw_col, opt_col = st.columns(2)
+            with raw_col:
+                st.caption("原始 TAC")
+                st.code(outputs["tac_raw"].to_string(), language="text")
+            with opt_col:
+                st.caption("优化后 TAC")
+                st.code(outputs["tac_opt"].to_string(), language="text")
+            st.info(outputs["opt_report"].summary())
+            st.caption(f"寄存器分配：{outputs['reg_map']}")
+        else:
+            st.code(outputs["tac_raw"].to_string(), language="text")
+    else:
+        show_blocked("中间代码生成", failure, source_code, selected_case["path"])
+
+with tab_cfg:
+    if outputs["cfg"] is not None:
+        st.caption("基本块控制流图")
+        st.graphviz_chart(outputs["cfg"].to_dot())
+        with st.expander("查看 CFG DOT 源码"):
+            st.code(outputs["cfg"].to_dot(), language="dot")
+    else:
+        show_blocked("优化与控制流图", failure, source_code, selected_case["path"])
+
+with tab_asm:
+    if outputs["target_prog"] is not None:
+        st.code(outputs["target_prog"].to_string(), language="assembly")
+    else:
+        show_blocked("目标代码生成", failure, source_code, selected_case["path"])
+
+with tab_vm:
+    if outputs["vm_res"] is not None:
+        st.markdown("### 🖥️ 标准输出")
+        if outputs["vm_res"].stdout.strip():
+            st.code(outputs["vm_res"].stdout, language="text")
+        else:
+            st.info("程序正常结束，没有标准输出。")
+        st.metric("执行时钟周期", outputs["vm_res"].cycles)
+        st.json(outputs["vm_res"].registers)
+    else:
+        show_blocked("虚拟机执行", failure, source_code, selected_case["path"])
+
+with tab_diag:
+    status_rows = [
+        {"阶段": stage, **outputs["status"][stage]}
+        for stage in STAGES
+    ]
+    st.dataframe(status_rows, use_container_width=True, hide_index=True)
+    if failure:
+        st.subheader(f"失败详情：{failure[0]}")
+        st.code(
+            diagnostic_text(failure[1], source_code, selected_case["path"]),
+            language="text",
+        )
+        if category == "错误案例":
+            st.caption("错误案例用于演示编译器如何在对应阶段发现并定位问题。")
+    else:
+        st.success("未发现错误，源码已完整执行。")

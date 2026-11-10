@@ -72,6 +72,7 @@ class SemanticAnalyzer(ASTVisitor):
             is_initialized=is_init
         )
         self.symbol_table.define(symbol)
+        node.symbol = symbol
 
     def visit_assign(self, node: AssignStmt) -> None:
         symbol = self.symbol_table.lookup(node.name)
@@ -82,6 +83,8 @@ class SemanticAnalyzer(ASTVisitor):
             )
             self.errors.append(err)
             return
+
+        node.symbol = symbol
 
         node.expr.accept(self)
         expr_type = node.expr.inferred_type
@@ -209,6 +212,7 @@ class SemanticAnalyzer(ASTVisitor):
             err = SemanticError(f"Use of undeclared variable '{node.name}'", location=node.location)
             self.errors.append(err)
             return
+        node.symbol = symbol
         node.inferred_type = symbol.type_name
 
     def visit_int_literal(self, node: IntLiteralExpr) -> None:

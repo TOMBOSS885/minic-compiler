@@ -100,19 +100,17 @@ python run_tests.py
 ```bash
 streamlit run visualizer/app.py
 ```
-在浏览器中可实时编辑代码、切换查看 Token、AST、符号表、CFG 控制流图、优化前后 TAC 对比及虚拟机运行输出。
+在浏览器中可选择“正确案例”或“错误案例”，查看 Token、AST、符号表、CFG 控制流图、优化前后 TAC、目标代码和虚拟机输出。错误案例会保留已经完成的阶段，并在“阶段诊断”页显示失败阶段、错误类型、行列位置和源码指针。
 
 ---
 
 ## 六、测试用例与提交成果
 
 项目在 `tests/` 目录下预置了全面的正例与反例：
-- `tests/correct/01_var_and_expr.mc`：变量声明与算术/逻辑复合运算。
-- `tests/correct/02_if_else_branch.mc`：多层嵌套 if-else 分支条件。
-- `tests/correct/03_while_loop_sum.mc`：while 循环累加求和算法。
-- `tests/correct/04_algorithm_fibonacci.mc`：斐波那契数列生成算法。
-- `tests/correct/05_optimization_benchmark.mc`：常量折叠、死代码消除与寄存器分配基准。
-- `tests/error/`：覆盖非法字符、缺少分号、类型不匹配、未声明变量等异常场景。
+- `tests/correct/01`～`05`：基础表达式、分支、循环、斐波那契和数据流优化。
+- `tests/correct/06`～`11`：作用域遮蔽、一元运算、嵌套控制流、除法边界、链式常量传播和比较边界。
+- `tests/error/err_01`～`04`：非法字符、缺少分号、类型不匹配和未声明变量。
+- `tests/error/err_05`～`15`：未闭合注释、非法数字、括号/花括号缺失、重复声明、条件类型错误、未声明表达式、非法一元运算、运行时除零和非法运算符。
 
 全套提交归档成果已统一导出在 `submission_artifacts/` 目录中。
 

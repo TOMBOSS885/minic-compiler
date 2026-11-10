@@ -65,6 +65,19 @@ class TestBackend(unittest.TestCase):
         res = self._compile_and_run(code)
         self.assertEqual(res.stdout.splitlines(), ["-3", "-3"])
 
+    def test_nested_scope_shadowing_keeps_outer_value(self):
+        code = """
+        int value = 10;
+        if (true) {
+            int value = 3;
+            value = value + 2;
+            print(value);
+        }
+        print(value);
+        """
+        res = self._compile_and_run(code)
+        self.assertEqual(res.stdout.splitlines(), ["5", "10"])
+
     def test_backend_rejects_unknown_tac_operator(self):
         tac = TACProgram([
             TACInstruction(TACOp.BINARY, result="t0", arg1=1, arg2=2, operator="??")

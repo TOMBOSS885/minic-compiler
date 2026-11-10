@@ -15,9 +15,19 @@ class Symbol:
     location: SourceLocation
     is_initialized: bool = False
 
+    @property
+    def storage_name(self) -> str:
+        """Return a collision-free name used by TAC and the virtual machine."""
+        if self.scope_id == 0:
+            return self.name
+        # '$' cannot appear in a MiniC identifier, so a nested storage name
+        # cannot collide with a user-declared root or nested identifier.
+        return f"$scope{self.scope_id}:{self.name}"
+
     def to_dict(self) -> Dict[str, Any]:
         return {
             "name": self.name,
+            "storage_name": self.storage_name,
             "type": self.type_name,
             "scope_id": self.scope_id,
             "location": str(self.location),
