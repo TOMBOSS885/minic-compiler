@@ -104,6 +104,8 @@ class MiniCCompiler:
                 f.write(ASTPrinter.to_text_tree(self.ast) + "\n")
             with open(os.path.join(output_dir, f"{base_name}.ast.json"), "w", encoding="utf-8") as f:
                 f.write(ASTPrinter.to_json(self.ast) + "\n")
+            with open(os.path.join(output_dir, f"{base_name}.ast.dot"), "w", encoding="utf-8") as f:
+                f.write(ASTPrinter.to_dot(self.ast) + "\n")
 
         # 3. Symbol Table
         if self.symbol_table:

@@ -81,6 +81,11 @@ class TestParser(unittest.TestCase):
         self.assertIn("VarDecl: int a", tree_text)
         self.assertIn('"node_type": "Program"', json_text)
 
+        dot_text = ASTPrinter.to_dot(ast)
+        self.assertIn("digraph AST", dot_text)
+        self.assertIn("Program (1 stmts)", dot_text)
+        self.assertIn("->", dot_text)
+
 
 if __name__ == "__main__":
     unittest.main()

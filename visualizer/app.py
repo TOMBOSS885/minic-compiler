@@ -304,7 +304,10 @@ with tab_token:
 
 with tab_ast:
     if outputs["ast"] is not None:
-        st.code(ASTPrinter.to_text_tree(outputs["ast"]), language="text")
+        st.caption("可缩放的 AST 图形树")
+        st.graphviz_chart(ASTPrinter.to_dot(outputs["ast"]))
+        with st.expander("查看文本树"):
+            st.code(ASTPrinter.to_text_tree(outputs["ast"]), language="text")
         with st.expander("查看 JSON 结构"):
             st.json(outputs["ast"].to_dict())
     else:

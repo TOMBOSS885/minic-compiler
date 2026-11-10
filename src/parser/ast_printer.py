@@ -43,6 +43,37 @@ class ASTPrinter:
         return "\n".join(lines)
 
     @staticmethod
+    def to_dot(node: ASTNode) -> str:
+        """Export the AST as a real top-down Graphviz tree."""
+        lines = [
+            "digraph AST {",
+            "    graph [rankdir=TB, nodesep=0.35, ranksep=0.55];",
+            '    node [shape=box, style="rounded,filled", fillcolor="#EEF5FF", '
+            'fontname="Microsoft YaHei", fontsize=10];',
+            '    edge [color="#6B7280", arrowsize=0.7];',
+        ]
+        next_id = 0
+
+        def escape_label(label: str) -> str:
+            return label.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+
+        def visit(current: ASTNode) -> str:
+            nonlocal next_id
+            node_id = f"n{next_id}"
+            next_id += 1
+            label = escape_label(ASTPrinter._node_summary(current))
+            lines.append(f'    {node_id} [label="{label}"];')
+
+            for child in ASTPrinter._get_children(current):
+                child_id = visit(child)
+                lines.append(f"    {node_id} -> {child_id};")
+            return node_id
+
+        visit(node)
+        lines.append("}")
+        return "\n".join(lines)
+
+    @staticmethod
     def _node_summary(node: ASTNode) -> str:
         if isinstance(node, Program):
             return f"Program ({len(node.statements)} stmts)"
