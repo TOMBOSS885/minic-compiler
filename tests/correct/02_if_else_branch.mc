@@ -1,6 +1,6 @@
-// Test Case 2: Multi-level nested if-else conditional branches
+// 正确案例：多层 if-else 分支
 int score = 85;
-int grade = 0; // 1: A, 2: B, 3: C, 4: D
+int grade = 0; // 等级编码：1 为 A，2 为 B，3 为 C，4 为 D
 
 if (score >= 90) {
     grade = 1;

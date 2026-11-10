@@ -1,7 +1,4 @@
-"""
-Optimization Pipeline Manager: coordinates dataflow analysis passes,
-constant propagation, dead code elimination, and graph coloring register allocation.
-"""
+"""优化调度：组合局部简化、常量传播、死代码消除和图着色寄存器分配。"""
 
 import copy
 from typing import Tuple, Dict
@@ -34,27 +31,26 @@ class Optimizer:
     def optimize(self, tac_prog: TACProgram) -> Tuple[TACProgram, Dict[str, str], OptimizationReport]:
         raw_count = len(tac_prog.instructions)
 
-        # Optimization passes annotate definitions and rewrite instructions.
-        # Work on a deep copy so callers retain an exact, unoptimized TAC
-        # program for comparison and artifact export.
+        # 优化会给指令添加定义点信息并改写操作数，因此在副本上进行。
+        # 调用者保留完整原始 TAC，用于展示、比较和导出。
         working_tac = copy.deepcopy(tac_prog)
 
-        # Pass 0: Algebraic Simplification and Strength Reduction on TAC
+        # 第一步：TAC 代数简化与强度削弱
         tac_peephole = PeepholeOptimizer.optimize_tac(working_tac)
 
-        # Pass 1: CFG + Reaching Definitions Constant Propagation & Folding
+        # 第二步：基于 CFG 和到达定义进行常量传播、折叠
         cfg1 = ControlFlowGraph.build(tac_peephole)
         reach_analyzer = ReachingDefinitionsAnalyzer(cfg1)
         tac_prop = reach_analyzer.optimize_constant_propagation()
 
-        # Pass 2: CFG + Live Variable Analysis Dead Code Elimination
+        # 第三步：基于活跃变量分析消除死代码
         cfg2 = ControlFlowGraph.build(tac_prop)
         live_analyzer = LiveVariableAnalyzer(cfg2)
         tac_dce = live_analyzer.eliminate_dead_code()
 
-        # Removing a dead definition can make the definition feeding it dead
-        # as well (for example, dead_y = t2 after dead_y is removed).  Repeat
-        # the analysis until a fixed point so dead chains do not remain.
+        # 删除一个死定义后，其上游计算也可能变成死代码。
+        # 例如删去 dead_y = t2 后，t2 的定义也可能不再使用。
+        # 重复分析直到不再删除指令，清除整条无用定义链。
         while True:
             next_tac_dce = LiveVariableAnalyzer(
                 ControlFlowGraph.build(tac_dce)
@@ -63,10 +59,10 @@ class Optimizer:
                 break
             tac_dce = next_tac_dce
 
-        # Pass 2.5: Post-DCE algebraic cleanup & jump folding
+        # 第四步：清理死代码消除后产生的局部冗余
         tac_final = PeepholeOptimizer.optimize_tac(tac_dce)
 
-        # Pass 3: Interference Graph & Graph Coloring Register Allocation
+        # 第五步：构造干扰图并进行图着色寄存器分配
         cfg3 = ControlFlowGraph.build(tac_final)
         interference_graph = InterferenceGraph.build_from_cfg(cfg3)
         allocator = GraphColoringAllocator(interference_graph)

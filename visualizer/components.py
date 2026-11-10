@@ -9,14 +9,13 @@ from src.diagnostic import DiagnosticReporter
 from src.pipeline.models import PipelineFailure, PipelineResult, Stage
 
 def diagnostic_text(error: Exception, source_code: str, filename: str) -> str:
-    """Format compiler errors with source context and runtime errors plainly."""
+    """复用统一诊断器，生成带源码上下文的可读错误文本。"""
     return DiagnosticReporter.report_exception(error, source_code, filename)
 
 
 def render_terminal(text: str, tone: str = "error") -> None:
-    """Render diagnostics or stdout in a compact colored terminal panel."""
-    # Escape user-controlled source before adding our own color spans.  A
-    # MiniC comment containing HTML must remain plain text in the terminal.
+    """在彩色终端面板中逐行展示诊断或程序输出。"""
+    # 先转义用户源码，再添加颜色标签，防止源码中的 HTML 被执行。
     lines = []
     for index, line in enumerate(text.split("\n")):
         escaped = html_lib.escape(line)
@@ -31,9 +30,8 @@ def render_terminal(text: str, tone: str = "error") -> None:
             color_class = "terminal-caret"
         if color_class:
             escaped = f'<span class="{color_class}">{escaped}</span>'
-        # One explicit block per line: neither Markdown nor a browser's
-        # whitespace collapsing can merge the source and its caret.  Keep
-        # long paths on one line and allow the panel to scroll horizontally.
+        # 每行使用独立块并保留空格，避免诊断源码与指针合并到同一行。
+        # 长路径不折行，由外层面板提供横向滚动。
         lines.append(
             '<div class="terminal-line" '
             'style="display:block;white-space:pre;min-height:1.5em">'
@@ -41,8 +39,7 @@ def render_terminal(text: str, tone: str = "error") -> None:
         )
     body = "".join(lines)
     title = "STDOUT · 程序输出" if tone == "success" else "STDERR · 错误诊断"
-    # st.markdown processes raw HTML through the Markdown renderer; use the
-    # dedicated HTML renderer to preserve terminal layout and indentation.
+    # 使用专用 HTML 渲染器，避免 Markdown 压缩换行与缩进。
     st.html(
         f'<div class="terminal"><div class="terminal-head">{title}</div>'
         f'<div class="terminal-body">{body}</div></div>',
@@ -50,7 +47,7 @@ def render_terminal(text: str, tone: str = "error") -> None:
 
 
 def render_stage_overview(outputs: PipelineResult) -> None:
-    """Show compact colored cards before the detailed tabs."""
+    """在详细标签页前显示各阶段的状态卡片。"""
     cards = []
     for stage in Stage:
         status = outputs.stages[stage]
@@ -73,7 +70,7 @@ def show_blocked(
     source_code: str,
     filename: str,
 ) -> None:
-    """Explain why a stage has no output instead of leaving a blank tab."""
+    """说明当前阶段失败或因前序错误未执行的原因。"""
     if failure and failure.stage == stage:
         st.error(f"{stage.value}失败")
         render_terminal(diagnostic_text(failure.error, source_code, filename))

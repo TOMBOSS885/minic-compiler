@@ -1,3 +1,3 @@
-// Negative Test 4: Semantic error (undeclared variable)
+// 错误案例：赋值使用未声明变量
 int a = 10;
 b = a * 2;

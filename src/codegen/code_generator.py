@@ -1,7 +1,4 @@
-"""
-Target Code Generator: translates TAC program into Target Machine Instructions.
-Supports optional register mapping provided by register allocators (e.g., Graph Coloring).
-"""
+"""目标代码生成器：将 TAC 映射为寄存器式虚拟机指令，并支持寄存器分配表。"""
 
 from typing import Dict, Optional, Any
 from src.common.tac import TACOp, TACProgram
@@ -18,9 +15,7 @@ class CodeGenerator:
     _UNARY_MNEMONICS = {"-": "NEG", "!": "NOT"}
 
     def __init__(self, reg_map: Optional[Dict[str, str]] = None):
-        """
-        :param reg_map: Optional map from variable/temp names to physical register names.
-        """
+        """reg_map 将变量和临时量映射到物理寄存器；省略时保留虚拟寄存器名。"""
         self.reg_map = reg_map or {}
 
     def _resolve(self, var_or_const: Any) -> str:
@@ -32,12 +27,12 @@ class CodeGenerator:
 
         for tac in tac_prog.instructions:
             if tac.op == TACOp.ASSIGN_CONST:
-                # LOADI dest, const
+                # 常量赋值映射为 LOADI
                 dest = self._resolve(tac.result)
                 prog.add(TargetInstruction("LOADI", dest, tac.arg1))
 
             elif tac.op == TACOp.ASSIGN_VAR:
-                # MOV dest, src
+                # 变量移动映射为 MOV
                 dest = self._resolve(tac.result)
                 src = self._resolve(tac.arg1)
                 prog.add(TargetInstruction("MOV", dest, src))

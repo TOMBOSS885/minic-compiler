@@ -1,4 +1,4 @@
-// Negative Test 3: Semantic error (type mismatch)
+// 错误案例：表达式类型不匹配
 int a = 10;
 bool flag = true;
 a = flag + 5;

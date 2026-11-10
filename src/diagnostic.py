@@ -1,8 +1,4 @@
-"""
-Diagnostic reporting engine for MiniC compiler.
-Formats errors with ANSI color, line numbers, and caret/tilde underlines.
-Accurately aligns gutters and visual columns (including tab expansion).
-"""
+"""错误诊断格式化：显示阶段、文件、行列、源码和指针，支持 ANSI 终端颜色。"""
 
 from typing import Optional
 from src.common.errors import CompilerError
@@ -60,7 +56,7 @@ class DiagnosticReporter:
             line_content = lines[loc.line - 1]
             pad = max(len(str(loc.line)), 2)
 
-            # Expand tabs to 4 spaces for visual alignment
+            # 以四个字符为制表宽度计算可视列，保证指针对齐
             prefix = line_content[:max(0, loc.column - 1)]
             visual_col = len(prefix.expandtabs(4)) + 1
             pointer = " " * (visual_col - 1) + f"{red}{bold}^{reset}"

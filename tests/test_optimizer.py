@@ -1,7 +1,4 @@
-"""
-Unit and integration tests for MiniC Optimization Pipeline:
-CFG, Reaching Definitions, Live Variables, and Graph Coloring Register Allocation.
-"""
+"""MiniC 控制流图、数据流优化与寄存器分配测试。"""
 
 import unittest
 from src.lexer.lexer import Lexer
@@ -41,8 +38,8 @@ class TestOptimizer(unittest.TestCase):
     def test_constant_propagation_and_dead_code_elimination(self):
         code = """
         int a = 10;
-        int dead = 999; // Dead code!
-        int b = a + 20; // Constant folded to 30!
+        int dead = 999; // 无用赋值
+        int b = a + 20; // 可常量折叠为 30
         print(b);
         """
         tac = self._compile_to_tac(code)
@@ -50,9 +47,9 @@ class TestOptimizer(unittest.TestCase):
         opt_tac, reg_map, report = opt.optimize(tac)
 
         opt_tac_str = opt_tac.to_string()
-        # Verify dead variable assignment was eliminated
+        # 验证无用赋值已被删除
         self.assertNotIn("999", opt_tac_str)
-        # Verify report tracked reduction
+        # 验证报告记录指令数减少
         self.assertGreater(report.raw_count, report.opt_count)
 
     def test_dead_code_elimination_removes_dead_chains(self):
@@ -93,7 +90,7 @@ class TestOptimizer(unittest.TestCase):
         self.assertNotIn("b =", opt_tac.to_string())
 
     def test_graph_coloring_register_sharing(self):
-        # Variables inside a loop cannot be fully folded, so they require register allocation
+        # 循环变量不能全部化为常量，适合验证寄存器分配。
         code = """
         int a = 1;
         int b = 2;
@@ -107,7 +104,7 @@ class TestOptimizer(unittest.TestCase):
         opt = Optimizer()
         opt_tac, reg_map, report = opt.optimize(tac)
 
-        # Registers assigned
+        # 验证循环变量已分配寄存器
         self.assertIn("a", reg_map)
         self.assertIn("b", reg_map)
         self.assertGreater(report.num_vars, 0)
@@ -125,11 +122,11 @@ class TestOptimizer(unittest.TestCase):
         """
         tac = self._compile_to_tac(code)
 
-        # Run unoptimized
+        # 运行未优化程序
         asm_raw = CodeGenerator().generate(tac)
         res_raw = VirtualMachine().run(asm_raw)
 
-        # Run optimized with register allocation
+        # 运行优化与寄存器分配后的程序
         opt = Optimizer()
         opt_tac, reg_map, _ = opt.optimize(tac)
         asm_opt = CodeGenerator(reg_map=reg_map).generate(opt_tac)

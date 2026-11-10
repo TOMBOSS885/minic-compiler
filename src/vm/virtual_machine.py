@@ -1,10 +1,4 @@
-"""
-High-Performance Virtual Machine execution engine for MiniC target instructions.
-Features:
-- Two-tier execution: pre-compiled fast bytecode with integer register indexing
-- Zero string-lookup overhead in execution inner loop
-- Label targets pre-resolved to integer program counters
-"""
+"""寄存器式虚拟机：预解码指令和标签，使用整数寄存器索引解释执行目标代码。"""
 
 from typing import Dict, List, Any, Tuple
 from dataclasses import dataclass
@@ -19,7 +13,7 @@ class ExecutionResult:
     halted_normally: bool
 
 
-# Numeric opcodes for fast dispatch
+# 整数操作码，减少执行循环中的字符串比较
 OP_HALT = 0
 OP_LOADI = 1
 OP_MOV = 2
@@ -72,7 +66,7 @@ class VirtualMachine:
         self.cycles = 0
 
     def _parse_const_or_reg(self, val: Any, reg_to_id: Dict[str, int]) -> Tuple[int, bool]:
-        """Returns (value, is_reg). If is_reg, value is reg_id; else value is integer immediate."""
+        """返回数值及寄存器标记；标记为真时数值为寄存器索引，否则为立即数。"""
         if val is None:
             return 0, False
         if isinstance(val, int):
@@ -87,7 +81,7 @@ class VirtualMachine:
         if s.lower() == "false":
             return 0, False
 
-        # Register name
+        # 将寄存器名称映射为数组索引
         if s not in reg_to_id:
             reg_to_id[s] = len(reg_to_id)
         return reg_to_id[s], True
@@ -97,12 +91,12 @@ class VirtualMachine:
         label_to_pc: Dict[str, int] = {}
         instructions = program.instructions
 
-        # Pass 1: Build label to PC map
+        # 第一遍扫描：建立标号到指令位置的映射
         for idx, instr in enumerate(instructions):
             if instr.mnemonic == "LABEL":
                 label_to_pc[str(instr.arg1)] = idx
 
-        # Pass 2: Decode all instructions into fast structs
+        # 第二遍扫描：解码为使用寄存器索引的指令结构
         decoded: List[DecodedInstruction] = []
         for idx, instr in enumerate(instructions):
             try:
@@ -217,9 +211,7 @@ class VirtualMachine:
                 v2 = regs[inst.arg2_val] if inst.arg2_is_reg else inst.arg2_val
                 if v2 == 0:
                     raise RuntimeError("Runtime error: Division by zero")
-                # MiniC integer division truncates toward zero.  Avoid a
-                # float conversion so arbitrary-size Python integers remain
-                # exact.
+                # 整数除法向零截断，全程使用整数计算，避免浮点精度损失。
                 quotient = abs(v1) // abs(v2)
                 regs[inst.dest] = -quotient if (v1 < 0) != (v2 < 0) else quotient
                 pc += 1
@@ -303,7 +295,7 @@ class VirtualMachine:
         if self.cycles >= max_cyc:
             raise TimeoutError("Execution exceeded maximum instruction limit (infinite loop detected)")
 
-        # Reconstruct string-keyed register dictionary
+        # 把寄存器数组恢复为便于查看的名称到数值映射
         final_registers = {id_to_reg[i]: regs[i] for i in range(num_regs)}
         self.registers = final_registers
 

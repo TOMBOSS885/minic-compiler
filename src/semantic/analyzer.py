@@ -1,7 +1,4 @@
-"""
-Semantic Analyzer for MiniC.
-Performs independent type checking, scope management, and symbol table construction based on AST.
-"""
+"""独立语义分析：访问 AST，管理作用域、符号解析、类型和确定性初始化状态。"""
 
 from typing import List
 from src.common.ast_nodes import (
@@ -20,10 +17,8 @@ class SemanticAnalyzer(ASTVisitor):
         self.initialized: set[str] = set()
 
     def analyze(self, ast: Program) -> SymbolTable:
-        """Runs static analysis over AST. Raises SemanticError on first fatal error or collects them."""
-        # An analyzer instance is reusable.  Start each analysis with a fresh
-        # scope tree and diagnostics so a second call cannot inherit symbols
-        # or errors from the previous program.
+        """重新初始化分析状态，检查整棵 AST，并报告首个语义错误。"""
+        # 每次分析重建作用域和诊断状态，避免复用实例时残留上一程序的信息。
         self.symbol_table = SymbolTable()
         self.errors = []
         self.initialized = set()
@@ -37,13 +32,13 @@ class SemanticAnalyzer(ASTVisitor):
             stmt.accept(self)
 
     def visit_var_decl(self, node: VarDeclStmt) -> None:
-        # Check valid type
+        # 检查声明类型
         if node.var_type not in ("int", "bool"):
             err = SemanticError(f"Unknown type '{node.var_type}'", location=node.location)
             self.errors.append(err)
             return
 
-        # Check redeclaration in the same scope
+        # 检查同一作用域的重复声明
         prev = self.symbol_table.current_scope.lookup_current(node.name)
         if prev is not None:
             err = SemanticError(
@@ -110,8 +105,7 @@ class SemanticAnalyzer(ASTVisitor):
             for stmt in node.statements:
                 stmt.accept(self)
         finally:
-            # Names declared in a block do not remain definitely initialized
-            # after the block has ended.
+            # 退出代码块时移除局部变量的初始化状态，避免作用域泄漏。
             local_names = {
                 symbol.storage_name
                 for symbol in self.symbol_table.current_scope.symbols.values()
@@ -139,8 +133,7 @@ class SemanticAnalyzer(ASTVisitor):
             after_else = set(self.initialized)
             self.initialized = after_then & after_else
         else:
-            # The then branch may not execute, so only names initialized before
-            # the if are definitely initialized afterwards.
+            # 没有 else 时分支可能不执行，因此仅保留进入 if 前已初始化的变量。
             self.initialized = before_if & after_then
 
     def visit_while(self, node: WhileStmt) -> None:
@@ -154,8 +147,7 @@ class SemanticAnalyzer(ASTVisitor):
 
         before_loop = set(self.initialized)
         node.body.accept(self)
-        # A while body may execute zero times; assignments made only in the
-        # body cannot be considered definitely initialized after the loop.
+        # 循环可能执行零次，仅在循环体赋值不能保证循环结束后已初始化。
         self.initialized = before_loop
 
     def visit_print(self, node: PrintStmt) -> None:
@@ -172,7 +164,7 @@ class SemanticAnalyzer(ASTVisitor):
             return
 
         op = node.op
-        # 1. Arithmetic operators: + - * /
+        # 算术运算：加减乘除
         if op in ("+", "-", "*", "/"):
             if left_type != "int" or right_type != "int":
                 err = SemanticError(
@@ -183,7 +175,7 @@ class SemanticAnalyzer(ASTVisitor):
                 return
             node.inferred_type = "int"
 
-        # 2. Relational comparison: < <= > >=
+        # 关系比较：小于、小于等于、大于、大于等于
         elif op in ("<", "<=", ">", ">="):
             if left_type != "int" or right_type != "int":
                 err = SemanticError(
@@ -194,7 +186,7 @@ class SemanticAnalyzer(ASTVisitor):
                 return
             node.inferred_type = "bool"
 
-        # 3. Equality comparison: == !=
+        # 相等性比较：等于和不等于
         elif op in ("==", "!="):
             if left_type != right_type:
                 err = SemanticError(
@@ -205,7 +197,7 @@ class SemanticAnalyzer(ASTVisitor):
                 return
             node.inferred_type = "bool"
 
-        # 4. Logical operators: && ||
+        # 逻辑运算：与和或
         elif op in ("&&", "||"):
             if left_type != "bool" or right_type != "bool":
                 err = SemanticError(

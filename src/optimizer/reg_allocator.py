@@ -1,7 +1,4 @@
-"""
-Interference Graph Construction and Kempe Graph Coloring Register Allocator.
-Directly implements the graph coloring register allocation explained in class.
-"""
+"""构造变量干扰图，并使用 Kempe 启发式算法分配寄存器。"""
 
 from typing import Dict, Set, List, Optional
 from src.optimizer.live_variable import LiveVariableAnalyzer
@@ -32,14 +29,14 @@ class InterferenceGraph:
         graph = cls()
 
         for instr, in_vars, out_vars in stmt_liveness:
-            # All variables live at the same point interfere with each other
+            # 同一程序点同时活跃的变量不能共享寄存器
             for v_set in (in_vars, out_vars):
                 v_list = list(v_set)
                 for i in range(len(v_list)):
                     for j in range(i + 1, len(v_list)):
                         graph.add_edge(v_list[i], v_list[j])
 
-            # A variable defined in S interferes with all variables live at OUT of S
+            # 指令定义的变量与其 OUT 集合中的其他活跃变量相互干扰
             defined = instr.get_def()
             if defined:
                 for live_v in out_vars:
@@ -49,7 +46,7 @@ class InterferenceGraph:
         return graph
 
     def to_dot(self, colors: Optional[Dict[str, str]] = None) -> str:
-        """Export interference graph to Graphviz DOT format with optional node colors."""
+        """导出干扰图的 DOT 文本，可按寄存器分配结果为节点着色。"""
         dot_lines = ["graph InterferenceGraph {", '    node [style=filled, fontname="Courier"];']
         color_palette = ["#ff9999", "#99ccff", "#99ff99", "#ffcc99", "#cc99ff", "#ffff99"]
 
@@ -57,7 +54,7 @@ class InterferenceGraph:
             col_attr = ""
             if colors and node in colors:
                 reg_name = colors[node]
-                # Pick a color based on register name
+                # 根据寄存器编号选择节点颜色
                 reg_idx = int(reg_name[1:]) if reg_name.startswith("R") and reg_name[1:].isdigit() else 0
                 bg = color_palette[reg_idx % len(color_palette)]
                 col_attr = f', fillcolor="{bg}", label="{node} ({reg_name})"'
@@ -82,23 +79,19 @@ class GraphColoringAllocator:
         self.graph = interference_graph
 
     def allocate(self, max_registers: Optional[int] = None) -> Dict[str, str]:
-        """
-        Colors the interference graph using Kempe's heuristic algorithm.
-        Returns a mapping from variable name -> physical register name (e.g. 't1' -> 'R0').
-        """
-        # Use sorted traversal everywhere so allocation and generated
-        # artifacts are reproducible across Python processes and hash seeds.
+        """使用 Kempe 启发式算法着色，返回变量名到物理寄存器名的映射。"""
+        # 始终按名称排序遍历，确保跨进程、跨哈希种子的寄存器分配结果一致。
         nodes = set(self.graph.nodes)
         adj = {n: set(self.graph.adj.get(n, set())) for n in nodes}
 
         stack: List[str] = []
 
-        # Simplification phase
+        # 简化阶段
         k = max_registers if max_registers else max(len(nodes), 1)
         remaining = set(nodes)
 
         while remaining:
-            # Find a node with degree < k
+            # 寻找度数小于可用颜色数的节点
             candidate = None
             for node in sorted(remaining):
                 if len(adj[node] & remaining) < k:
@@ -106,7 +99,7 @@ class GraphColoringAllocator:
                     break
 
             if candidate is None:
-                # If graph is dense, pick the node with minimum degree
+                # 图较稠密时，优先选择度数最小的节点
                 candidate = min(
                     remaining,
                     key=lambda n: (len(adj[n] & remaining), n),
@@ -115,18 +108,18 @@ class GraphColoringAllocator:
             remaining.remove(candidate)
             stack.append(candidate)
 
-        # Selection / Coloring phase
+        # 回栈着色阶段
         colors: Dict[str, int] = {}
         while stack:
             node = stack.pop()
             neighbor_colors = {colors[nb] for nb in self.graph.adj.get(node, set()) if nb in colors}
 
-            # Pick the lowest available color ID (0, 1, 2, ...)
+            # 选择与邻居不冲突的最小颜色编号
             c = 0
             while c in neighbor_colors:
                 c += 1
             colors[node] = c
 
-        # Convert color ID to physical register name (R0, R1, R2, ...)
+        # 将颜色编号转换为物理寄存器名
         reg_map = {node: f"R{col_id}" for node, col_id in colors.items()}
         return reg_map

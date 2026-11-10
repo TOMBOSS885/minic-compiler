@@ -1,6 +1,4 @@
-"""
-Token definition and TokenTypes for MiniC.
-"""
+"""词法单元类型、关键字映射及带位置的 Token 数据结构。"""
 
 from enum import Enum
 from dataclasses import dataclass
@@ -9,7 +7,7 @@ from src.common.errors import SourceLocation
 
 
 class TokenType(Enum):
-    # Keywords
+    # 关键字
     KEYWORD_INT = "int"
     KEYWORD_BOOL = "bool"
     KEYWORD_TRUE = "true"
@@ -17,20 +15,20 @@ class TokenType(Enum):
     KEYWORD_IF = "if"
     KEYWORD_ELSE = "else"
     KEYWORD_WHILE = "while"
-    KEYWORD_PRINT = "print"  # Language extension for observable output
+    KEYWORD_PRINT = "print"  # 扩展输出语句，便于观察执行结果
 
-    # Identifiers & Literals
+    # 标识符与字面量
     IDENTIFIER = "IDENTIFIER"
     INT_CONST = "INT_CONST"
     BOOL_CONST = "BOOL_CONST"
 
-    # Arithmetic Operators
+    # 算术运算符
     PLUS = "+"
     MINUS = "-"
     STAR = "*"
     SLASH = "/"
 
-    # Relational Operators
+    # 关系运算符
     LT = "<"
     GT = ">"
     LE = "<="
@@ -38,15 +36,15 @@ class TokenType(Enum):
     EQ = "=="
     NE = "!="
 
-    # Logical Operators
+    # 逻辑运算符
     AND = "&&"
     OR = "||"
     NOT = "!"
 
-    # Assignment
+    # 赋值符号
     ASSIGN = "="
 
-    # Delimiters
+    # 界符
     SEMICOLON = ";"
     COMMA = ","
     LPAREN = "("
@@ -54,7 +52,7 @@ class TokenType(Enum):
     LBRACE = "{"
     RBRACE = "}"
 
-    # End of File
+    # 文件结束标记
     EOF = "EOF"
 
 

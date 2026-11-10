@@ -1,8 +1,4 @@
-"""
-Lexical Analyzer (Lexer) for MiniC.
-Implements scanning with precise line and column tracking, comment stripping,
-and illegal character detection.
-"""
+"""词法分析器：逐字符扫描，维护行列位置，跳过注释并检测非法字符或单词。"""
 
 from typing import List
 from src.common.token import Token, TokenType, KEYWORDS
@@ -39,14 +35,14 @@ class Lexer:
             if ch in (" ", "\t", "\r", "\n"):
                 self._advance()
             elif ch == "/" and self._peek(1) == "/":
-                # Single-line comment
+                # 跳过单行注释
                 while self.pos < self.length and self._peek() != "\n":
                     self._advance()
             elif ch == "/" and self._peek(1) == "*":
-                # Multi-line comment
+                # 跳过多行注释
                 start_loc = SourceLocation(self.line, self.column)
-                self._advance()  # /
-                self._advance()  # *
+                self._advance()  # 跳过注释起始斜杠
+                self._advance()  # 跳过注释起始星号
                 closed = False
                 while self.pos < self.length:
                     if self._peek() == "*" and self._peek(1) == "/":
@@ -72,7 +68,7 @@ class Lexer:
             loc = SourceLocation(start_line, start_col)
             ch = self._peek()
 
-            # 1. Identifiers and keywords
+            # 识别标识符和关键字
             if ch.isalpha() or ch == "_":
                 ident_chars = []
                 while self.pos < self.length and (self._peek().isalnum() or self._peek() == "_"):
@@ -91,16 +87,13 @@ class Lexer:
                     tokens.append(Token(TokenType.IDENTIFIER, ident, loc))
                 continue
 
-            # 2. Integer constants
+            # 识别整数常量
             if ch.isdigit():
                 num_chars = []
                 while self.pos < self.length and self._peek().isdigit():
                     num_chars.append(self._advance())
 
-                # A digit sequence cannot be immediately followed by an
-                # identifier character.  Treat this as one malformed lexical
-                # unit so the error is reported by the lexer (rather than as
-                # a confusing syntax error on the next token).
+                # 数字后紧接标识符字符时，整体判为非法数字串，在词法阶段报告。
                 if self.pos < self.length and (
                     self._peek().isalpha() or self._peek() == "_"
                 ):
@@ -118,7 +111,7 @@ class Lexer:
                 tokens.append(Token(TokenType.INT_CONST, num_val, loc))
                 continue
 
-            # 3. Two-character operators
+            # 优先识别双字符运算符，避免拆成两个单字符
             next_ch = self._peek(1)
             two_chars = ch + (next_ch if next_ch else "")
             if two_chars == "==":
@@ -152,7 +145,7 @@ class Lexer:
                 tokens.append(Token(TokenType.OR, "||", loc))
                 continue
 
-            # 4. Single-character operators & delimiters
+            # 识别单字符运算符和界符
             if ch == "+":
                 self._advance()
                 tokens.append(Token(TokenType.PLUS, "+", loc))
@@ -196,7 +189,7 @@ class Lexer:
                 self._advance()
                 tokens.append(Token(TokenType.RBRACE, "}", loc))
             else:
-                # Illegal character
+                # 报告非法字符
                 self._advance()
                 raise LexicalError(f"Unexpected or illegal character '{ch}'", location=loc)
 

@@ -1,2 +1,2 @@
-// Error Case 15: A single ampersand is not a MiniC operator
+// 错误案例：非法单字符运算符
 int value = 1 & 2;

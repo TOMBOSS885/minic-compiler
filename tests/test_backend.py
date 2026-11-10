@@ -1,6 +1,4 @@
-"""
-Unit and integration tests for MiniC CodeGen and Virtual Machine.
-"""
+"""MiniC 目标代码与虚拟机集成测试。"""
 
 import unittest
 from src.lexer.lexer import Lexer
@@ -30,7 +28,7 @@ class TestBackend(unittest.TestCase):
         int c = a * 2 + b / 4;
         """
         res = self._compile_and_run(code)
-        # c = 10 * 2 + 20 / 4 = 20 + 5 = 25
+        # 示例：c = 10 * 2 + 20 / 4 = 20 + 5 = 25
         self.assertEqual(res.registers.get("c"), 25)
 
     def test_if_else_branching(self):

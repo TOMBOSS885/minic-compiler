@@ -10,7 +10,7 @@ from src.parser.ast_printer import ASTPrinter
 from src.diagnostic import DiagnosticReporter
 
 def execute_for_cli(compiler: MiniCCompiler) -> tuple[bool, Optional[str]]:
-    """Run the VM and turn runtime failures into clean CLI diagnostics."""
+    """执行虚拟机，将运行时错误转换为简洁的命令行诊断。"""
     try:
         return True, compiler.execute()
     except (RuntimeError, TimeoutError) as error:
@@ -58,7 +58,7 @@ def main():
     assert compiler.tac_raw is not None
     assert compiler.target_prog is not None
 
-    # Output requested sections
+    # 按参数输出用户选择的编译阶段
     if args.all or args.emit_tokens:
         print("\n" + "=" * 25 + " TOKEN STREAM " + "=" * 25)
         for t in compiler.tokens:

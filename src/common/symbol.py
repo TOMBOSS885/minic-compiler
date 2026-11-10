@@ -1,6 +1,4 @@
-"""
-Symbol and Scope management for MiniC semantic analysis.
-"""
+"""符号、作用域树和符号表管理。"""
 
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Any
@@ -10,18 +8,17 @@ from src.common.errors import SourceLocation, SemanticError
 @dataclass
 class Symbol:
     name: str
-    type_name: str  # "int" or "bool"
+    type_name: str  # 类型仅为 int 或 bool
     scope_id: int
     location: SourceLocation
     is_initialized: bool = False
 
     @property
     def storage_name(self) -> str:
-        """Return a collision-free name used by TAC and the virtual machine."""
+        """返回供 TAC 和虚拟机使用的作用域存储名。"""
         if self.scope_id == 0:
             return self.name
-        # '$' cannot appear in a MiniC identifier, so a nested storage name
-        # cannot collide with a user-declared root or nested identifier.
+        # MiniC 标识符不含 $，因此内部作用域名不会与用户变量冲突。
         return f"$scope{self.scope_id}:{self.name}"
 
     def to_dict(self) -> Dict[str, Any]:
@@ -43,7 +40,7 @@ class Scope:
         self.symbols: Dict[str, Symbol] = {}
 
     def define(self, symbol: Symbol) -> None:
-        """Define a symbol in the current scope. Disallow redeclaration in same scope."""
+        """向当前作用域添加符号，并拒绝同一作用域内的重复声明。"""
         if symbol.name in self.symbols:
             prev = self.symbols[symbol.name]
             raise SemanticError(
@@ -53,7 +50,7 @@ class Scope:
         self.symbols[symbol.name] = symbol
 
     def lookup(self, name: str) -> Optional[Symbol]:
-        """Lookup a symbol walking up the scope tree."""
+        """从当前作用域开始，沿父作用域链查找符号。"""
         if name in self.symbols:
             return self.symbols[name]
         if self.parent:
@@ -94,7 +91,7 @@ class SymbolTable:
         return self.current_scope.lookup(name)
 
     def format_tabular(self) -> str:
-        """Format the symbol table across all scopes for reports and submission files."""
+        """将各作用域的符号格式化为文本表格，供报告与导出使用。"""
         lines = [
             f"{'Scope':<8} | {'Name':<12} | {'Type':<8} | {'Init':<6} | {'Location':<10}",
             "-" * 55,

@@ -1,15 +1,4 @@
-"""
-Intermediate Code Generator: transforms AST into Three-Address Code (TAC).
-Strictly adheres to the unified TAC instruction specification:
-  x = n
-  x = y ⊕ z
-  x = θ y
-  x = y
-  Cjmp (x, L1, L2)
-  Jmp L
-  Label L
-  print x
-"""
+"""中间代码生成器：独立遍历 AST，生成表达式临时量、赋值、Label、Cjmp、Jmp 和 print 指令。"""
 
 from typing import List
 from src.common.ast_nodes import (
@@ -41,21 +30,20 @@ class IRGenerator(ASTVisitor):
 
     @staticmethod
     def _storage_name(node: object, fallback: str) -> str:
-        """Use semantic symbol resolution when available, with a safe fallback."""
+        """优先使用语义分析解析出的符号存储名，独立调用时退回源码名称。"""
         symbol = getattr(node, "symbol", None)
         return symbol.storage_name if symbol is not None else fallback
 
     def generate(self, ast: Program) -> TACProgram:
-        # Keep generation deterministic when the same generator is reused.
+        # 重置计数器，使生成器重复调用时仍产生确定结果。
         self.instructions.clear()
         self.temp_count = 0
         self.label_count = 0
         self.visit_program(ast)
-        # Return a snapshot; a later reuse of this generator must not mutate
-        # an already returned TAC program when its internal list is reset.
+        # 返回独立列表快照，避免生成器复用时清空已返回的 TAC。
         return TACProgram(list(self.instructions))
 
-    # ---------------- Visitor Implementation ----------------
+    # AST 访问者实现
     def visit_program(self, node: Program) -> None:
         for stmt in node.statements:
             stmt.accept(self)
@@ -64,7 +52,7 @@ class IRGenerator(ASTVisitor):
         target = self._storage_name(node, node.name)
         if node.init_expr is not None:
             expr_res = node.init_expr.accept(self)
-            # If literal, emit x = n
+            # 字面量直接生成常量赋值
             if isinstance(node.init_expr, (IntLiteralExpr, BoolLiteralExpr)):
                 self.emit(TACInstruction(
                     op=TACOp.ASSIGN_CONST,
@@ -182,5 +170,5 @@ class IRGenerator(ASTVisitor):
         return node.value
 
     def visit_bool_literal(self, node: BoolLiteralExpr) -> int:
-        # In TAC constants, represent boolean true as 1, false as 0
+        # TAC 中布尔真值表示为 1，假值表示为 0
         return 1 if node.value else 0

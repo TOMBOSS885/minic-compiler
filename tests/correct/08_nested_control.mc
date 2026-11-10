@@ -1,4 +1,4 @@
-// Correct Case 8: Nested while and if-else control flow
+// 正确案例：嵌套循环与条件控制流
 int i = 0;
 int total = 0;
 

@@ -1,4 +1,4 @@
-// Error Case 10: If condition must be bool
+// 错误案例：条件表达式类型错误
 int value = 1;
 if (value) {
     print(value);

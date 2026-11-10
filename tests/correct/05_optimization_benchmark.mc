@@ -1,10 +1,10 @@
-// Test Case 5 (Optimization Showcase): Constant Folding, Dead Code & Live Reg Allocation
+// 正确案例：常量传播、死代码消除和寄存器分配
 int const_a = 10;
 int const_b = 20;
-int folded = const_a + const_b * 2; // Can be folded to 50!
+int folded = const_a + const_b * 2; // 可通过常量传播折叠为 50
 
-int dead_x = 999;                   // Never used anywhere: dead code!
-int dead_y = dead_x * 2;            // Dead code!
+int dead_x = 999;                   // 后续未使用，可删除的无用赋值
+int dead_y = dead_x * 2;            // 无用赋值
 
 int loop_sum = 0;
 int idx = 0;

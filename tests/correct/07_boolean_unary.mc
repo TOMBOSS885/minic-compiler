@@ -1,4 +1,4 @@
-// Correct Case 7: Boolean operators and unary arithmetic
+// 正确案例：布尔运算和一元算术
 bool left = true;
 bool right = false;
 bool result = (left && !right) || false;

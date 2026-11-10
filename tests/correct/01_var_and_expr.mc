@@ -1,4 +1,4 @@
-// Test Case 1: Variable declarations, initialization, arithmetic & logical expressions
+// 正确案例：变量声明、算术和逻辑表达式
 int a = 12;
 int b = 4;
 int c = a + b * 2 - 8 / 4;

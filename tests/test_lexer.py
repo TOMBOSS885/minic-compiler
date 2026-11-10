@@ -1,6 +1,4 @@
-"""
-Unit tests for MiniC Lexer.
-"""
+"""MiniC 词法分析测试。"""
 
 import unittest
 from src.lexer.lexer import Lexer
@@ -33,9 +31,9 @@ class TestLexer(unittest.TestCase):
 
     def test_comments(self):
         code = """
-        // this is a single comment
-        int x = 10; /* multi-line
-        comment */
+        // 单行注释
+        int x = 10; /* 多行注释
+        结束 */
         while (x > 0) { x = x - 1; }
         """
         lexer = Lexer(code)

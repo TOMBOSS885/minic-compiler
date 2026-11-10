@@ -1,3 +1,3 @@
-// Error Case 9: Redeclaration in the same scope
+// 错误案例：同作用域重复声明
 int value = 1;
 int value = 2;

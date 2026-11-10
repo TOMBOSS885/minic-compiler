@@ -1,4 +1,4 @@
-// Correct Case 9: Integer division truncates toward zero
+// 正确案例：整数除法边界
 int first = -7 / 2;
 int second = 7 / -2;
 int third = (-9) / 4;

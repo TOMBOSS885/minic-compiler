@@ -1,6 +1,4 @@
-"""
-Control Flow Graph (CFG) and Basic Block Partitioning for MiniC TAC.
-"""
+"""基本块划分、控制流图构造及 DOT、Mermaid 导出。"""
 
 from typing import List, Dict, Set, Optional
 from dataclasses import dataclass, field
@@ -41,7 +39,7 @@ class ControlFlowGraph:
         if not instructions:
             return cls([])
 
-        # Step 1: Identify Leader indices
+        # 识别基本块首指令位置
         leaders: Set[int] = {0}
         label_to_index: Dict[str, int] = {}
 
@@ -51,16 +49,15 @@ class ControlFlowGraph:
 
         for idx, instr in enumerate(instructions):
             if instr.op == TACOp.LABEL:
-                # Every label starts a basic block, even when no jump points
-                # to it yet.
+                # 每个标号都开始新基本块，包括没有跳转引用的标号。
                 leaders.add(idx)
             if instr.op == TACOp.CJMP:
-                # Target of jumps are leaders
+                # 跳转目标标号必须是基本块首指令
                 if instr.label_true in label_to_index:
                     leaders.add(label_to_index[instr.label_true])
                 if instr.label_false in label_to_index:
                     leaders.add(label_to_index[instr.label_false])
-                # Next instruction after jump is leader
+                # 跳转指令之后的第一条指令也开始新基本块
                 if idx + 1 < len(instructions):
                     leaders.add(idx + 1)
             elif instr.op == TACOp.JMP:
@@ -71,7 +68,7 @@ class ControlFlowGraph:
 
         sorted_leaders = sorted(list(leaders))
 
-        # Step 2: Form Basic Blocks
+        # 按首指令位置划分基本块
         blocks: List[BasicBlock] = []
         label_to_block_id: Dict[str, int] = {}
 
@@ -81,17 +78,16 @@ class ControlFlowGraph:
             bb = BasicBlock(block_id=b_id, instructions=bb_instrs)
             blocks.append(bb)
 
-            # Record any labels in this block
+            # 记录当前块包含的全部标号
             for instr in bb_instrs:
                 if instr.op == TACOp.LABEL:
                     label_to_block_id[str(instr.arg1)] = b_id
 
-        # Step 3: Add Control Flow Edges
+        # 连接控制流图的前驱和后继
         for b_id, bb in enumerate(blocks):
             if bb.is_empty():
                 continue
-            # The empty-block case was handled above, so this access is safe
-            # and keeps the terminator type concrete for the edge rules.
+            # 前面已排除空基本块，这里可直接访问最后一条指令。
             term = bb.instructions[-1]
 
             if term.op == TACOp.CJMP:
@@ -119,7 +115,7 @@ class ControlFlowGraph:
                     blocks[target_bid].predecessors.add(b_id)
 
             else:
-                # Fall through to next block
+                # 普通指令顺序执行到下一基本块
                 if b_id + 1 < len(blocks):
                     bb.successors.add(b_id + 1)
                     blocks[b_id + 1].predecessors.add(b_id)
@@ -127,7 +123,7 @@ class ControlFlowGraph:
         return cls(blocks)
 
     def get_post_order(self) -> List[BasicBlock]:
-        """Returns blocks in Post-Order (optimal for backward dataflow analysis)."""
+        """返回基本块的后序遍历，供后向数据流分析使用。"""
         visited = set()
         order = []
 
@@ -147,11 +143,11 @@ class ControlFlowGraph:
         return order
 
     def get_rpo(self) -> List[BasicBlock]:
-        """Returns blocks in Reverse Post-Order (RPO, optimal for forward dataflow analysis)."""
+        """返回基本块的逆后序遍历，供前向数据流分析使用。"""
         return list(reversed(self.get_post_order()))
 
     def to_dot(self) -> str:
-        """Export CFG in Graphviz DOT format."""
+        """将控制流图导出为 Graphviz DOT 文本。"""
         dot_lines = ["digraph CFG {", '    node [shape=box, fontname="Courier"];']
         for bb in self.blocks:
             label_content = f"BB{bb.block_id}:\\n" + "\\n".join(str(i).replace('"', '\\"') for i in bb.instructions)
@@ -165,7 +161,7 @@ class ControlFlowGraph:
         return "\n".join(dot_lines)
 
     def to_mermaid(self) -> str:
-        """Export CFG in Mermaid flowchart format."""
+        """将控制流图导出为 Mermaid 流程图文本。"""
         lines = ["flowchart TD"]
         for bb in self.blocks:
             content = "<br/>".join(str(i).replace('"', "'") for i in bb.instructions)

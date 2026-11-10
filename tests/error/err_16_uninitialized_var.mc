@@ -1,3 +1,3 @@
-// Error Case 16: Variable is declared but never initialized
+// 错误案例：变量未初始化
 int value;
 print(value);

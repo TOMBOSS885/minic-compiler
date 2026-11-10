@@ -1,6 +1,4 @@
-"""
-Unit tests for MiniC Semantic Analyzer and Symbol Table.
-"""
+"""MiniC 作用域、类型与初始化分析测试。"""
 
 import unittest
 from src.lexer.lexer import Lexer
@@ -15,7 +13,7 @@ class TestSemanticAnalyzer(unittest.TestCase):
         int a = 10;
         bool b = true;
         if (b) {
-            int a = 20; // Shadowing in inner scope is permitted
+            int a = 20; // 内层作用域允许遮蔽外层同名变量
             a = a + 5;
         }
         a = a + 1;

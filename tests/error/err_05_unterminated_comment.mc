@@ -1,3 +1,3 @@
-// Error Case 5: Unterminated multi-line comment
+// 错误案例：多行注释未闭合
 int value = 1;
-/* this comment never closes
+/* 此多行注释故意缺少结束标记

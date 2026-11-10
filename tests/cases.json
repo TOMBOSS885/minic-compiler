@@ -1,0 +1,114 @@
+{
+  "correct": {
+    "01_var_and_expr.mc": {
+      "description": "变量声明、算术和逻辑表达式",
+      "stdout": "18\n1\n0"
+    },
+    "02_if_else_branch.mc": {
+      "description": "多层 if-else 分支",
+      "stdout": "85\n2"
+    },
+    "03_while_loop_sum.mc": {
+      "description": "while 循环累加",
+      "stdout": "10\n55"
+    },
+    "04_algorithm_fibonacci.mc": {
+      "description": "斐波那契数列",
+      "stdout": "0\n1\n1\n2\n3\n5\n8"
+    },
+    "05_optimization_benchmark.mc": {
+      "description": "常量传播、死代码消除和寄存器分配",
+      "stdout": "50\n10"
+    },
+    "06_scope_shadowing.mc": {
+      "description": "嵌套作用域和变量遮蔽",
+      "stdout": "5\n10"
+    },
+    "07_boolean_unary.mc": {
+      "description": "布尔运算和一元算术",
+      "stdout": "1\n-1"
+    },
+    "08_nested_control.mc": {
+      "description": "嵌套循环与条件控制流",
+      "stdout": "14\n4"
+    },
+    "09_division_edges.mc": {
+      "description": "整数除法边界",
+      "stdout": "-3\n-3\n-2"
+    },
+    "10_constant_chain.mc": {
+      "description": "链式常量传播",
+      "stdout": "12\n1"
+    },
+    "11_comparison_boundaries.mc": {
+      "description": "关系运算边界",
+      "stdout": "3"
+    }
+  },
+  "error": {
+    "err_01_illegal_char.mc": {
+      "description": "非法字符",
+      "stage": "Lexical"
+    },
+    "err_02_syntax_missing_semi.mc": {
+      "description": "缺少分号",
+      "stage": "Syntax"
+    },
+    "err_03_type_mismatch.mc": {
+      "description": "表达式类型不匹配",
+      "stage": "Semantic"
+    },
+    "err_04_undeclared_var.mc": {
+      "description": "赋值使用未声明变量",
+      "stage": "Semantic"
+    },
+    "err_05_unterminated_comment.mc": {
+      "description": "多行注释未闭合",
+      "stage": "Lexical"
+    },
+    "err_06_malformed_numeric.mc": {
+      "description": "非法数字串",
+      "stage": "Lexical"
+    },
+    "err_07_missing_paren.mc": {
+      "description": "条件缺少右括号",
+      "stage": "Syntax"
+    },
+    "err_08_missing_brace.mc": {
+      "description": "代码块缺少右花括号",
+      "stage": "Syntax"
+    },
+    "err_09_redeclaration.mc": {
+      "description": "同作用域重复声明",
+      "stage": "Semantic"
+    },
+    "err_10_invalid_condition.mc": {
+      "description": "条件表达式类型错误",
+      "stage": "Semantic"
+    },
+    "err_11_declaration_type_mismatch.mc": {
+      "description": "声明初始化类型错误",
+      "stage": "Semantic"
+    },
+    "err_12_undeclared_expression.mc": {
+      "description": "表达式使用未声明变量",
+      "stage": "Semantic"
+    },
+    "err_13_invalid_unary_operand.mc": {
+      "description": "一元逻辑运算类型错误",
+      "stage": "Semantic"
+    },
+    "err_14_runtime_div_zero.mc": {
+      "description": "运行时除零",
+      "stage": "Runtime"
+    },
+    "err_15_illegal_ampersand.mc": {
+      "description": "非法单字符运算符",
+      "stage": "Lexical"
+    },
+    "err_16_uninitialized_var.mc": {
+      "description": "变量未初始化",
+      "stage": "Semantic"
+    }
+  }
+}

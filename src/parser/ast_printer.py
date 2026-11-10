@@ -1,6 +1,4 @@
-"""
-AST Formatter and Visualizer: converts AST nodes into structured text trees or JSON.
-"""
+"""AST 展示与序列化：输出文本树、JSON 和自上而下的 Graphviz 图形树。"""
 
 import json
 from typing import List, Sequence
@@ -14,12 +12,12 @@ from src.common.ast_nodes import (
 class ASTPrinter:
     @staticmethod
     def to_json(node: ASTNode) -> str:
-        """Export AST to formatted JSON string."""
+        """将 AST 导出为带缩进的 JSON 文本。"""
         return json.dumps(node.to_dict(), indent=2, ensure_ascii=False)
 
     @staticmethod
     def to_text_tree(node: ASTNode) -> str:
-        """Format AST into an elegant ASCII/Unicode tree structure."""
+        """使用树枝连接符和缩进显示 AST 的父子结构。"""
         lines: List[str] = []
 
         def build_tree(current: ASTNode, prefix: str = "", is_last: bool = True) -> None:
@@ -33,7 +31,7 @@ class ASTPrinter:
             for i, child in enumerate(children):
                 build_tree(child, child_prefix, i == len(children) - 1)
 
-        # Root node
+        # 从根节点开始输出
         label = ASTPrinter._node_summary(node)
         lines.append(label)
         children = ASTPrinter._get_children(node)
@@ -44,7 +42,7 @@ class ASTPrinter:
 
     @staticmethod
     def to_dot(node: ASTNode) -> str:
-        """Export the AST as a real top-down Graphviz tree."""
+        """将 AST 导出为自上而下的 Graphviz 图形树。"""
         lines = [
             "digraph AST {",
             "    graph [rankdir=TB, nodesep=0.35, ranksep=0.55];",

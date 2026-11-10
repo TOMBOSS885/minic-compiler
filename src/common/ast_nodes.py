@@ -1,6 +1,4 @@
-"""
-Abstract Syntax Tree (AST) node definitions for MiniC.
-"""
+"""MiniC 抽象语法树节点定义和访问者接口。"""
 
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING
@@ -17,7 +15,7 @@ class ASTNode(ABC):
 
     @abstractmethod
     def to_dict(self) -> Dict[str, Any]:
-        """Serialize AST node to dictionary for JSON output."""
+        """将 AST 节点序列化为字典，供 JSON 展示和导出使用。"""
         pass
 
     @abstractmethod
@@ -32,7 +30,7 @@ class Stmt(ASTNode):
 class Expr(ASTNode):
     def __init__(self, location: SourceLocation):
         super().__init__(location)
-        self.inferred_type: Optional[str] = None  # Populated during semantic analysis
+        self.inferred_type: Optional[str] = None  # 由语义分析阶段填写
 
 
 class Program(ASTNode):

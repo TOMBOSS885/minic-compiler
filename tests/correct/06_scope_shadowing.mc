@@ -1,4 +1,4 @@
-// Correct Case 6: Nested scopes and variable shadowing
+// 正确案例：嵌套作用域和变量遮蔽
 int value = 10;
 bool enabled = true;
 

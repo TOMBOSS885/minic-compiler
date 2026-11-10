@@ -1,3 +1,3 @@
-// Negative Test 1: Lexical error (illegal symbol)
+// 错误案例：非法字符
 int a = 10;
 int b = 20 @ 5;

@@ -1,7 +1,4 @@
-"""
-Recursive Descent Parser for MiniC.
-Constructs an explicit Abstract Syntax Tree (AST) with detailed syntax error reporting.
-"""
+"""递归下降语法分析：按运算符优先级构建 AST，并定位语法错误。"""
 
 from typing import List, Optional
 from src.common.token import Token, TokenType
@@ -24,7 +21,7 @@ class Parser:
         idx = self.pos + offset
         if 0 <= idx < len(self.tokens):
             return self.tokens[idx]
-        return self.tokens[-1]  # Return EOF
+        return self.tokens[-1]  # 越界时返回文件结束 Token
 
     def _check(self, token_type: TokenType) -> bool:
         return self._peek().type == token_type
@@ -64,7 +61,7 @@ class Parser:
             return self._advance()
         tok = self._peek()
         prev = self._previous()
-        # If the next token is on a subsequent line or at EOF, the semicolon was omitted at the end of the previous line!
+        # 下一个 Token 在后续行或文件末尾时，将缺失分号定位到上一语句末尾。
         if prev is not None and (tok.location.line > prev.location.line or tok.type == TokenType.EOF):
             end_col = prev.location.column + len(str(prev.value))
             err_loc = SourceLocation(prev.location.line, end_col)
@@ -78,7 +75,7 @@ class Parser:
                 location=tok.location
             )
 
-    # ---------------- Parsing Entry Point ----------------
+    # 语法分析入口
     def parse(self) -> Program:
         statements: List[Stmt] = []
         loc = self._peek().location
@@ -88,47 +85,47 @@ class Parser:
                 statements.append(stmt)
         return Program(statements, loc)
 
-    # ---------------- Statement Parsers ----------------
+    # 语句解析
     def _parse_statement(self) -> Optional[Stmt]:
         tok = self._peek()
 
-        # 1. Variable Declaration: int a ... or bool b ...
+        # 变量声明：以 int 或 bool 开头
         if tok.type in (TokenType.KEYWORD_INT, TokenType.KEYWORD_BOOL):
             return self._parse_var_decl()
 
-        # 2. Block: { ... }
+        # 代码块：花括号包围的语句序列
         if tok.type == TokenType.LBRACE:
             return self._parse_block()
 
-        # 3. If Statement: if (cond) stmt [else stmt]
+        # 条件分支：if 以及可选的 else
         if tok.type == TokenType.KEYWORD_IF:
             return self._parse_if()
 
-        # 4. While Statement: while (cond) stmt
+        # 循环语句：while 条件及循环体
         if tok.type == TokenType.KEYWORD_WHILE:
             return self._parse_while()
 
-        # 5. Print Statement (extension)
+        # 扩展输出语句 print
         if tok.type == TokenType.KEYWORD_PRINT:
             return self._parse_print()
 
-        # 6. Semicolon alone: empty statement
+        # 单独分号表示空语句
         if tok.type == TokenType.SEMICOLON:
             self._advance()
             return None
 
-        # 7. Assignment: identifier = expr;
+        # 赋值语句：标识符后跟等号
         if tok.type == TokenType.IDENTIFIER and self._peek(1).type == TokenType.ASSIGN:
             return self._parse_assignment()
 
-        # Unexpected token
+        # 当前 Token 无法开始合法语句
         raise SyntaxError(
             f"Expected statement or declaration, found '{tok.value}' [{tok.type.name}]",
             location=tok.location
         )
 
     def _parse_var_decl(self) -> VarDeclStmt:
-        type_tok = self._advance()  # 'int' or 'bool'
+        type_tok = self._advance()  # 读取类型关键字 int 或 bool
         var_type = type_tok.value
 
         name_tok = self._consume(TokenType.IDENTIFIER, f"Expected variable name after '{var_type}'")
@@ -140,7 +137,7 @@ class Parser:
         return VarDeclStmt(var_type, name_tok.value, init_expr, type_tok.location)
 
     def _parse_assignment(self) -> AssignStmt:
-        name_tok = self._advance()  # identifier
+        name_tok = self._advance()  # 读取赋值目标标识符
         self._consume(TokenType.ASSIGN, "Expected '=' in assignment")
         expr = self._parse_expression()
         self._consume_semicolon("Expected ';' after assignment")
@@ -192,7 +189,7 @@ class Parser:
         self._consume_semicolon("Expected ';' after print statement")
         return PrintStmt(expr, print_tok.location)
 
-    # ---------------- Expression Parsers (Precedence climbing) ----------------
+    # 表达式解析：从低优先级逐层调用高优先级规则
     def _parse_expression(self) -> Expr:
         return self._parse_logical_or()
 

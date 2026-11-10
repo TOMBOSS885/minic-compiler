@@ -1,4 +1,4 @@
-// Test Case 4 (Bonus): Fibonacci sequence generation
+// 正确案例：斐波那契数列
 int count = 7;
 int f0 = 0;
 int f1 = 1;

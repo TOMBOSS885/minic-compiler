@@ -1,15 +1,4 @@
-"""
-Three-Address Code (TAC) instruction representations for MiniC.
-Strictly conforms to the task requirements:
-  x = n
-  x = y ⊕ z
-  x = θ y
-  x = y
-  Cjmp (x, L1, L2)
-  Jmp L
-  Label L
-  print x (extension)
-"""
+"""三地址码定义：常量赋值、数据移动、二元和一元运算、条件跳转、无条件跳转、标号及输出。"""
 
 from enum import Enum
 from dataclasses import dataclass
@@ -17,14 +6,14 @@ from typing import Optional, List, Any, Set
 
 
 class TACOp(Enum):
-    ASSIGN_CONST = "ASSIGN_CONST"  # x = n
-    ASSIGN_VAR = "ASSIGN_VAR"      # x = y
-    BINARY = "BINARY"              # x = y op z
-    UNARY = "UNARY"                # x = op y
-    CJMP = "CJMP"                  # Cjmp (x, L1, L2)
-    JMP = "JMP"                    # Jmp L
-    LABEL = "LABEL"                # Label L
-    PRINT = "PRINT"                # print x
+    ASSIGN_CONST = "ASSIGN_CONST"  # 示例：x = n
+    ASSIGN_VAR = "ASSIGN_VAR"      # 示例：x = y
+    BINARY = "BINARY"              # 示例：x = y op z
+    UNARY = "UNARY"                # 示例：x = op y
+    CJMP = "CJMP"                  # 条件跳转：按真假转向两个标号
+    JMP = "JMP"                    # 无条件跳转
+    LABEL = "LABEL"                # 标号定义
+    PRINT = "PRINT"                # 扩展输出指令
 
 
 @dataclass
@@ -33,7 +22,7 @@ class TACInstruction:
     result: Optional[str] = None
     arg1: Optional[Any] = None
     arg2: Optional[Any] = None
-    operator: Optional[str] = None  # '+', '-', '*', '/', '<', '==', etc.
+    operator: Optional[str] = None  # 算术、关系及逻辑运算符
     label_true: Optional[str] = None
     label_false: Optional[str] = None
 
@@ -57,13 +46,13 @@ class TACInstruction:
         return f"UNKNOWN_TAC({self.op})"
 
     def get_def(self) -> Optional[str]:
-        """Returns the variable defined by this instruction (if any)."""
+        """返回当前指令定义的变量；不产生定义时返回 None。"""
         if self.op in (TACOp.ASSIGN_CONST, TACOp.ASSIGN_VAR, TACOp.BINARY, TACOp.UNARY):
             return self.result
         return None
 
     def get_uses(self) -> Set[str]:
-        """Returns the set of variables used (read) by this instruction."""
+        """返回当前指令读取的变量集合，供数据流分析使用。"""
         uses = set()
         if self.op == TACOp.ASSIGN_VAR:
             if isinstance(self.arg1, str) and not self.arg1.startswith('"'):
@@ -84,7 +73,7 @@ class TACInstruction:
         return uses
 
     def may_trap(self) -> bool:
-        """Return whether removing this instruction can hide a runtime error."""
+        """判断删除当前指令是否可能掩盖运行时错误。"""
         return self.op == TACOp.BINARY and self.operator == "/"
 
 

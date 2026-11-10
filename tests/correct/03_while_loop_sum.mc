@@ -1,4 +1,4 @@
-// Test Case 3: While loop iteration & accumulation sum
+// 正确案例：while 循环累加
 int n = 10;
 int sum = 0;
 int i = 1;

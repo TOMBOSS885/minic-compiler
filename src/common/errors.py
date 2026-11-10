@@ -1,6 +1,4 @@
-"""
-Common error hierarchy and diagnostic formatting for MiniC Compiler.
-"""
+"""编译器公共错误类型与源码位置定义。"""
 
 from dataclasses import dataclass
 from typing import Optional

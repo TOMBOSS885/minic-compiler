@@ -1,4 +1,4 @@
-"""Exercise the workbench as a Streamlit session when Streamlit is installed."""
+"""MiniC """
 
 import importlib.util
 from html.parser import HTMLParser
@@ -7,7 +7,7 @@ import unittest
 
 
 class TerminalLines(HTMLParser):
-    """Read visible terminal rows while preserving spaces and escaped text."""
+    """解析可见终端行，保留缩进和经过转义的文本。"""
 
     def __init__(self):
         super().__init__()

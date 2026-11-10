@@ -1,6 +1,4 @@
-"""
-Unit tests for MiniC Parser and AST generation.
-"""
+"""MiniC 语法分析与 AST 展示测试。"""
 
 import unittest
 from src.lexer.lexer import Lexer
@@ -25,7 +23,7 @@ class TestParser(unittest.TestCase):
         self.assertIsInstance(ast.statements[2], AssignStmt)
 
     def test_operator_precedence(self):
-        # a + b * c -> '+' is root, right is '*'
+        # 验证乘法优先级高于加法：根为加号，右子树为乘法
         code = "int res = a + b * c;"
         tokens = Lexer(code).tokenize()
         ast = Parser(tokens, code).parse()

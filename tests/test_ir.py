@@ -1,6 +1,4 @@
-"""
-Unit tests for MiniC IR Generator and TAC.
-"""
+"""MiniC 中间代码生成测试。"""
 
 import unittest
 from src.lexer.lexer import Lexer
@@ -19,12 +17,12 @@ class TestIRGenerator(unittest.TestCase):
         tac_prog = IRGenerator().generate(ast)
 
         instructions = tac_prog.instructions
-        # We expect:
-        # a = 1
-        # b = 2
-        # t0 = b * 3
-        # t1 = a + t0
-        # c = t1
+        # 预期三地址码如下：
+        # 示例：a = 1
+        # 示例：b = 2
+        # 示例：t0 = b * 3
+        # 示例：t1 = a + t0
+        # 示例：c = t1
         ops = [i.op for i in instructions]
         self.assertIn(TACOp.ASSIGN_CONST, ops)
         self.assertIn(TACOp.BINARY, ops)

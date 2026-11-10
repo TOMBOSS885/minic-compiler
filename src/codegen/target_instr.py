@@ -1,6 +1,4 @@
-"""
-Target Machine Instructions definition for MiniC.
-"""
+"""目标指令与目标程序的数据结构及汇编文本输出。"""
 
 from dataclasses import dataclass
 from typing import Optional, List, Any
