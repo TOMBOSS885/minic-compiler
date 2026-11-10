@@ -56,8 +56,9 @@ st.markdown(
     .terminal { background: #0b1220; color: #d1d5db; border: 1px solid #263247;
         border-radius: 12px; padding: 0.95rem 1rem; overflow-x: auto;
         box-shadow: inset 0 1px 0 rgba(255,255,255,0.04), 0 8px 18px rgba(15,23,42,0.12); }
-    .terminal pre { margin: 0; white-space: pre-wrap; font-family: ui-monospace,
-        SFMono-Regular, Menlo, monospace; font-size: 0.86rem; line-height: 1.5; }
+    .terminal-body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas,
+        "Liberation Mono", monospace; font-size: 0.86rem; line-height: 1.5;
+        font-variant-ligatures: none; tab-size: 4; }
     .terminal-head { font-size: 0.75rem; color: #94a3b8; border-bottom: 1px solid #263247;
         padding-bottom: 0.65rem; margin-bottom: 0.75rem; letter-spacing: 0.03em; }
     .terminal-error { color: #f87171; font-weight: 700; }
@@ -143,28 +144,35 @@ def render_terminal(text: str, tone: str = "error") -> None:
     """Render diagnostics or stdout in a compact colored terminal panel."""
     # Escape user-controlled source before adding our own color spans.  A
     # MiniC comment containing HTML must remain plain text in the terminal.
-    if tone == "success":
-        body = f'<span class="terminal-success">{html_lib.escape(text)}</span>'
-        title = "STDOUT · 程序输出"
-    else:
-        lines = []
-        for index, line in enumerate(text.splitlines()):
-            escaped = html_lib.escape(line)
-            if index == 0:
-                # Runtime failures do not have a CompilerError stage badge,
-                # but should receive the same red emphasis as compile errors.
-                escaped = f'<span class="terminal-error">{escaped}</span>'
-            elif line.lstrip().startswith("-->"):
-                escaped = f'<span class="terminal-location">{escaped}</span>'
-            elif re.fullmatch(r"[\s|^~]+", line) and "^" in line:
-                escaped = f'<span class="terminal-caret">{escaped}</span>'
-            lines.append(escaped)
-        body = "\n".join(lines)
-        title = "STDERR · 错误诊断"
-    st.markdown(
+    lines = []
+    for index, line in enumerate(text.split("\n")):
+        escaped = html_lib.escape(line)
+        color_class = ""
+        if tone == "success":
+            color_class = "terminal-success"
+        elif index == 0:
+            color_class = "terminal-error"
+        elif line.lstrip().startswith("-->"):
+            color_class = "terminal-location"
+        elif re.fullmatch(r"[\s|^~]+", line) and "^" in line:
+            color_class = "terminal-caret"
+        if color_class:
+            escaped = f'<span class="{color_class}">{escaped}</span>'
+        # One explicit block per line: neither Markdown nor a browser's
+        # whitespace collapsing can merge the source and its caret.  Keep
+        # long paths on one line and allow the panel to scroll horizontally.
+        lines.append(
+            '<div class="terminal-line" '
+            'style="display:block;white-space:pre;min-height:1.5em">'
+            f'{escaped}</div>'
+        )
+    body = "".join(lines)
+    title = "STDOUT · 程序输出" if tone == "success" else "STDERR · 错误诊断"
+    # st.markdown processes raw HTML through the Markdown renderer; use the
+    # dedicated HTML renderer to preserve terminal layout and indentation.
+    st.html(
         f'<div class="terminal"><div class="terminal-head">{title}</div>'
-        f'<pre>{body}</pre></div>',
-        unsafe_allow_html=True,
+        f'<div class="terminal-body">{body}</div></div>',
     )
 
 
