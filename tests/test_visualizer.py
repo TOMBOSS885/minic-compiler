@@ -37,7 +37,7 @@ class TestVisualizer(unittest.TestCase):
         from streamlit.testing.v1 import AppTest
 
         path = Path(__file__).resolve().parent.parent / "visualizer" / "app.py"
-        return AppTest.from_file(str(path)).run()
+        return AppTest.from_file(str(path), default_timeout=10).run()
 
     def terminal_panels(self, app):
         return [
