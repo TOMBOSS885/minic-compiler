@@ -1,0 +1,15 @@
+services:
+  minic-compiler:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: minic-compiler:latest
+    container_name: minic-compiler
+    restart: unless-stopped
+    ports:
+      - "8501:8501"
+    environment:
+      - PYTHONUNBUFFERED=1
+    volumes:
+      - ./tests:/app/tests
+      - ./submission_artifacts:/app/submission_artifacts
