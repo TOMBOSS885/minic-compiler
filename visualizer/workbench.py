@@ -1,4 +1,6 @@
-"""工作台页面布局；导入本模块不会自动启动应用。"""
+"""MiniC 编译原理可视化工作台主布局；导入本模块不会自动启动服务。"""
+
+from __future__ import annotations
 
 from pathlib import Path
 
@@ -6,33 +8,39 @@ import streamlit as st
 
 from src.pipeline.runner import PipelineRunner
 from visualizer.cases import PROJECT_ROOT, discover_cases
-from visualizer.components import render_stage_overview
+from visualizer.components import (
+    render_kpi_dashboard,
+    render_masthead,
+    render_stage_overview,
+)
+from visualizer.inspector import extract_dashboard_metrics
 from visualizer.views import (
-    show_assembly,
+    render_artifact_export_box,
     show_ast,
     show_cfg,
     show_diagnostics,
     show_execution,
+    show_interference_and_regalloc,
     show_symbols,
-    show_tac,
     show_tokens,
 )
 
 
 def main() -> None:
-    st.set_page_config(page_title="MiniC Compiler Explorer", layout="wide", page_icon="⚡")
-    st.html(Path(__file__).with_name("styles.css"))
-    st.markdown(
-        '<div class="minic-hero"><h1>⚡ MiniC Compiler Explorer</h1>'
-        "<p>从源码、Token、AST 到 TAC、CFG、目标代码和虚拟机执行的可视化编译流水线</p></div>",
-        unsafe_allow_html=True,
+    """组装侧边栏控制台、顶部全景仪表盘及双栏源码与多维可视化实验室。"""
+    st.set_page_config(
+        page_title="MiniC 编译原理可视化工作台",
+        layout="wide",
+        page_icon="⚡",
+        initial_sidebar_state="expanded",
     )
+    st.html(Path(__file__).with_name("styles.css"))
 
     correct_cases = discover_cases("correct")
     error_cases = discover_cases("error")
 
     with st.sidebar:
-        st.header("📁 测试案例")
+        st.markdown("### 编译实验控制台")
         category = st.radio("案例类型", ["正确案例", "错误案例"], horizontal=True)
         case_map = correct_cases if category == "正确案例" else error_cases
         if not case_map:
@@ -41,50 +49,80 @@ def main() -> None:
         selected_label = st.selectbox("选择案例", list(case_map))
         selected_case = case_map[selected_label]
         enable_opt = st.checkbox("开启数据流优化 (-O)", value=True)
-        st.caption(f"文件：{Path(selected_case['path']).relative_to(PROJECT_ROOT)}")
-        st.caption(f"说明：{selected_case['description']}")
-        st.info("切换案例或修改源码后，页面会自动重新运行流水线。")
+        wide_mode = st.checkbox("宽屏上下叠放模式", value=False)
 
-    source_code = st.text_area(
-        "MiniC 源代码编辑器",
-        value=selected_case["source"],
-        height=430,
-        key=f"source_{category}_{Path(selected_case['path']).stem}",
-    )
+        rel_path = Path(selected_case["path"]).relative_to(PROJECT_ROOT)
+        st.caption(f"文件：`{rel_path}`")
+        st.caption(f"说明：{selected_case['description']}")
+        st.markdown("---")
+        st.caption(
+            "**答辩演示建议**\n"
+            "- `05_optimization_benchmark`：常量折叠、链式死代码消除与 Kempe 图着色\n"
+            "- `03_while_loop_sum`：循环回边触发多轮不动点收敛\n"
+            "- 切换「错误案例」或改写源码：演示行列级精准诊断"
+        )
+
+    # 预留顶部容器，待读取编辑器实时源码并运行流水线后再回填顶部状态条与指标卡
+    top_dashboard = st.container()
+
+    if wide_mode:
+        editor_pane = st.container()
+        lab_pane = st.container()
+    else:
+        editor_pane, lab_pane = st.columns([0.33, 0.67], gap="medium")
+
+    case_stem = Path(selected_case["path"]).stem
+    with editor_pane:
+        source_code = st.text_area(
+            "MiniC 源代码编辑器",
+            value=selected_case["source"],
+            height=265,
+            key=f"source_{category}_{case_stem}",
+        )
 
     outputs = PipelineRunner().run(
         source_code,
         Path(selected_case["path"]).name,
         enable_opt,
     )
+    metrics = extract_dashboard_metrics(outputs)
     failure = outputs.failure
 
-    if failure:
-        st.error(f"流水线在【{failure.stage.value}】阶段停止：{type(failure.error).__name__}")
-    else:
-        st.success("流水线已完成：所有阶段通过。")
-    render_stage_overview(outputs)
+    with top_dashboard:
+        render_masthead(
+            filename=Path(selected_case["path"]).name,
+            optimize=enable_opt,
+            has_failure=failure is not None,
+        )
+        render_stage_overview(outputs)
+        render_kpi_dashboard(outputs, metrics)
 
-    view_functions = [
-        show_tokens,
-        show_ast,
-        show_symbols,
-        show_tac,
-        show_cfg,
-        show_assembly,
-        show_execution,
-        show_diagnostics,
-    ]
-    labels = [
-        "1. Token 流",
-        "2. AST 语法树",
-        "3. 符号表",
-        "4. 三地址码 TAC",
-        "5. 控制流图 CFG",
-        "6. 目标代码 ASM",
-        "7. 虚拟机执行",
-        "8. 阶段诊断",
-    ]
-    for tab, view in zip(st.tabs(labels), view_functions):
-        with tab:
-            view(outputs, source_code, selected_case["path"], category)
+    with editor_pane:
+        if failure:
+            st.error(f"流水线在【{failure.stage.value}】阶段停止：{type(failure.error).__name__}")
+        else:
+            st.success("流水线已完成：全部编译与虚拟机执行阶段通过。")
+        render_artifact_export_box(outputs, case_stem, key_suffix="workspace")
+
+    with lab_pane:
+        view_functions = [
+            show_tokens,
+            show_ast,
+            show_symbols,
+            show_cfg,
+            show_interference_and_regalloc,
+            show_execution,
+            show_diagnostics,
+        ]
+        labels = [
+            "1. 词法流",
+            "2. 语法树",
+            "3. 符号表",
+            "4. CFG与数据流",
+            "5. 干扰图着色",
+            "6. 目标码与VM",
+            "7. 阶段诊断",
+        ]
+        for tab, view in zip(st.tabs(labels), view_functions):
+            with tab:
+                view(outputs, source_code, selected_case["path"], category)

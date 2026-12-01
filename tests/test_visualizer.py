@@ -1,9 +1,12 @@
-"""在已安装 Streamlit 时验证工作台的表格、案例切换和多行彩色诊断。"""
+"""验证可视化工作台的指标盘、数据流迭代表、干扰图、产物打包及安全转义诊断。"""
 
 import importlib.util
+import io
 import unittest
+import zipfile
 from html.parser import HTMLParser
 from pathlib import Path
+from types import SimpleNamespace
 
 
 class TerminalLines(HTMLParser):
@@ -33,11 +36,13 @@ class TerminalLines(HTMLParser):
 
 @unittest.skipUnless(importlib.util.find_spec("streamlit"), "Streamlit is optional")
 class TestVisualizer(unittest.TestCase):
+    """测试可视化工作台各核心视图组件与交互行为。"""
+
     def open_app(self):
         from streamlit.testing.v1 import AppTest
 
         path = Path(__file__).resolve().parent.parent / "visualizer" / "app.py"
-        return AppTest.from_file(str(path), default_timeout=10).run()
+        return AppTest.from_file(str(path), default_timeout=15).run()
 
     def terminal_panels(self, app):
         return [
@@ -45,6 +50,9 @@ class TestVisualizer(unittest.TestCase):
             for element in app.get("html")
             if 'class="terminal"' in element.proto.body
         ]
+
+    def markdown_bodies(self, app):
+        return [element.value for element in app.markdown]
 
     def test_symbol_table_and_stdout_are_rendered(self):
         app = self.open_app()
@@ -114,6 +122,193 @@ class TestVisualizer(unittest.TestCase):
             self.assertEqual(terminal.lines, expected.split("\n"))
             self.assertEqual(terminal.lines[3].index("123abc"), terminal.lines[4].index("^"))
             self.assertTrue(all("white-space:pre" in style for style in terminal.line_styles))
+
+    def test_panoramic_pipeline_and_kpi_dashboard_rendered(self):
+        app = self.open_app()
+        label = next(option for option in app.sidebar.selectbox[0].options if "05_" in option)
+        app.sidebar.selectbox[0].set_value(label).run()
+        self.assertFalse(app.exception)
+
+        joined_md = "\n".join(self.markdown_bodies(app))
+        for stage_title in (
+            "词法分析",
+            "语法分析",
+            "语义分析",
+            "中间代码",
+            "数据流优化",
+            "目标码与虚拟机",
+        ):
+            self.assertIn(stage_title, joined_md)
+        for kpi_label in (
+            "Token 数量",
+            "AST 节点数",
+            "CFG 基本块数",
+            "TAC 指令精简率",
+            "寄存器压缩比",
+            "VM 执行时钟周期",
+        ):
+            self.assertIn(kpi_label, joined_md)
+        self.assertIn("较未优化省", joined_md)
+
+    def test_dataflow_fixed_point_tables_and_dce_highlights(self):
+        app = self.open_app()
+        label = next(option for option in app.sidebar.selectbox[0].options if "05_" in option)
+        app.sidebar.selectbox[0].set_value(label).run()
+        self.assertFalse(app.exception)
+
+        joined_md = "\n".join(self.markdown_bodies(app))
+        self.assertIn("IN[B] = ⋃_{P ∈ pred(B)} OUT[P]", joined_md)
+        self.assertIn("OUT[B] = gen[B] ∪ (IN[B] − kill[B])", joined_md)
+        self.assertIn("OUT[B] = ⋃_{S ∈ succ(B)} IN[S]", joined_md)
+        self.assertIn("IN[B] = use[B] ∪ (OUT[B] − def[B])", joined_md)
+        self.assertIn("dead_x", joined_md)
+        self.assertIn("dead_y", joined_md)
+
+        all_columns = [set(df.value.columns) for df in app.dataframe]
+        self.assertTrue(any({"gen[B]", "kill[B]"}.issubset(cols) for cols in all_columns))
+        self.assertTrue(
+            any({"use[B] (生成活性)", "def[B] (截断活性)"}.issubset(cols) for cols in all_columns)
+        )
+        self.assertTrue(any({"迭代轮次", "收敛状态"}.issubset(cols) for cols in all_columns))
+
+    def test_interference_graph_and_unoptimized_mode_graceful_degradation(self):
+        app = self.open_app()
+        label = next(option for option in app.sidebar.selectbox[0].options if "03_" in option)
+        app.sidebar.selectbox[0].set_value(label).run()
+        self.assertFalse(app.exception)
+
+        dots = [chart.proto.spec for chart in app.get("graphviz_chart")]
+        self.assertTrue(any("digraph AST" in spec for spec in dots))
+        self.assertTrue(any("digraph CFG" in spec for spec in dots))
+        self.assertTrue(any("graph InterferenceGraph" in spec for spec in dots))
+
+        all_columns = [set(df.value.columns) for df in app.dataframe]
+        self.assertTrue(
+            any({"虚拟变量", "物理寄存器", "冲突度数"}.issubset(cols) for cols in all_columns)
+        )
+        self.assertTrue(any({"优化 Pass 阶段", "优化收益"}.issubset(cols) for cols in all_columns))
+
+        # 关闭优化开关时页面仍应完整渲染且不抛异常
+        app.sidebar.checkbox[0].set_value(False).run()
+        self.assertFalse(app.exception)
+        joined_md = "\n".join(self.markdown_bodies(app))
+        self.assertIn("-O0 原始直译模式", joined_md)
+
+    def test_in_memory_artifacts_zip_and_structured_trace_adapter(self):
+        from src.pipeline.runner import PipelineRunner
+        from visualizer.inspector import (
+            build_artifacts_zip,
+            extract_dashboard_metrics,
+            extract_liveness_view,
+            extract_reaching_def_view,
+            extract_reg_alloc_view,
+        )
+
+        source_path = Path(__file__).parent.resolve() / "correct" / "05_optimization_benchmark.mc"
+        source = source_path.read_text(encoding="utf-8")
+        result = PipelineRunner().run(source, source_path.name, optimize=True)
+        raw_before = result.tac_raw.to_string() if result.tac_raw else ""
+
+        zip_bytes, file_list = build_artifacts_zip(result, "05_optimization_benchmark")
+        self.assertEqual(len(file_list), 10)
+        with zipfile.ZipFile(io.BytesIO(zip_bytes), "r") as archive:
+            names = set(archive.namelist())
+            for suffix in (
+                "token",
+                "ast.txt",
+                "ast.json",
+                "ast.dot",
+                "symbols.txt",
+                "tac",
+                "opt.tac",
+                "cfg.dot",
+                "asm",
+                "result.txt",
+            ):
+                self.assertIn(f"05_optimization_benchmark.{suffix}", names)
+
+        # 验证失败案例绝不伪造未执行阶段的验收产物
+        err_result = PipelineRunner().run("int bad = @;", "bad.mc", optimize=True)
+        _, err_files = build_artifacts_zip(err_result, "bad")
+        self.assertEqual(err_files, [])
+
+        # 验证核心层挂载结构化追踪对象时可无缝读取，且原始中间代码零篡改
+        assert result.opt_report is not None
+        mock_reach = SimpleNamespace(
+            definitions=[
+                SimpleNamespace(
+                    def_id=1,
+                    label="d1",
+                    variable="x",
+                    block_id=0,
+                    instr_text="x = 10",
+                    constant_val=10,
+                )
+            ],
+            block_gen_kill=[SimpleNamespace(block_id=0, gen=["d1"], kill=[])],
+            rpo_order=[0],
+            iterations=[
+                SimpleNamespace(
+                    iteration=1,
+                    changed=True,
+                    blocks=[SimpleNamespace(block_id=0, in_set=[], out_set=["d1"])],
+                ),
+                SimpleNamespace(
+                    iteration=2,
+                    changed=False,
+                    blocks=[SimpleNamespace(block_id=0, in_set=[], out_set=["d1"])],
+                ),
+            ],
+            converged_iterations=2,
+        )
+        mock_live = SimpleNamespace(
+            block_use_def=[SimpleNamespace(block_id=0, uses=["x"], defs=["y"])],
+            po_order=[0],
+            iterations=[
+                SimpleNamespace(
+                    iteration=1,
+                    changed=False,
+                    blocks=[SimpleNamespace(block_id=0, in_set=["x"], out_set=[])],
+                )
+            ],
+            converged_iterations=1,
+            eliminated_instructions=["BB0: dead = 1"],
+            dce_rounds=2,
+        )
+        mock_reg = SimpleNamespace(
+            nodes=["x", "y"],
+            edges=[("x", "y")],
+            simplify_stack=["x", "y"],
+            reg_map={"x": "R0", "y": "R1"},
+        )
+        setattr(result.opt_report, "reaching_trace", mock_reach)
+        setattr(result.opt_report, "liveness_trace", mock_live)
+        setattr(result.opt_report, "reg_alloc_trace", mock_reg)
+        setattr(
+            result.opt_report,
+            "interference_dot",
+            'graph InterferenceGraph { "x" -- "y"; }',
+        )
+        setattr(
+            result.opt_report,
+            "pass_stats",
+            [SimpleNamespace(name="常量传播", before_count=10, after_count=6, detail="折叠常量")],
+        )
+        setattr(result, "raw_vm_cycles", 99)
+
+        reach_view = extract_reaching_def_view(result)
+        live_view = extract_liveness_view(result)
+        reg_view = extract_reg_alloc_view(result)
+        metrics = extract_dashboard_metrics(result)
+
+        assert reach_view is not None
+        assert live_view is not None
+        assert reg_view is not None
+        self.assertEqual(reach_view.converged_iterations, 2)
+        self.assertEqual(live_view.eliminated_instructions, ["BB0: dead = 1"])
+        self.assertEqual(reg_view.reg_map, {"x": "R0", "y": "R1"})
+        self.assertEqual(metrics.raw_vm_cycles, 99)
+        self.assertEqual(result.tac_raw.to_string() if result.tac_raw else "", raw_before)
 
 
 if __name__ == "__main__":
