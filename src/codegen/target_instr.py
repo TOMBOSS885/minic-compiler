@@ -1,6 +1,6 @@
 """目标指令与目标程序的数据结构及汇编文本输出。"""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, List, Optional
 
 
@@ -10,6 +10,10 @@ class TargetInstruction:
     arg1: Optional[Any] = None
     arg2: Optional[Any] = None
     arg3: Optional[Any] = None
+
+    def clone(self) -> "TargetInstruction":
+        """返回目标汇编指令的值拷贝。"""
+        return replace(self)
 
     def __str__(self) -> str:
         if self.mnemonic == "LABEL":
@@ -23,10 +27,14 @@ class TargetInstruction:
 
 class TargetProgram:
     def __init__(self, instructions: Optional[List[TargetInstruction]] = None):
-        self.instructions: List[TargetInstruction] = instructions or []
+        self.instructions: List[TargetInstruction] = list(instructions) if instructions else []
 
     def add(self, instr: TargetInstruction) -> None:
         self.instructions.append(instr)
+
+    def clone(self) -> "TargetProgram":
+        """返回目标汇编程序的深层值拷贝。"""
+        return TargetProgram([instr.clone() for instr in self.instructions])
 
     def to_string(self) -> str:
         return "\n".join(str(i) for i in self.instructions)

@@ -25,7 +25,7 @@ class BasicBlock:
     def to_string(self) -> str:
         lines = [f"--- Block {self.block_id} ---"]
         for instr in self.instructions:
-            lines.append(f"  {str(instr)}")
+            lines.append(f"  {instr}")
         return "\n".join(lines)
 
 
@@ -36,6 +36,7 @@ class ControlFlowGraph:
 
     @classmethod
     def build(cls, tac_program: TACProgram) -> "ControlFlowGraph":
+        """基于首指令规则划分基本块并构建前驱后继边，内部保存指令值拷贝避免共享可变状态。"""
         instructions = tac_program.instructions
         if not instructions:
             return cls([])
@@ -67,9 +68,9 @@ class ControlFlowGraph:
                 if idx + 1 < len(instructions):
                     leaders.add(idx + 1)
 
-        sorted_leaders = sorted(list(leaders))
+        sorted_leaders = sorted(leaders)
 
-        # 按首指令位置划分基本块
+        # 按首指令位置划分基本块，并对指令做独立值拷贝
         blocks: List[BasicBlock] = []
         label_to_block_id: Dict[str, int] = {}
 
@@ -77,7 +78,7 @@ class ControlFlowGraph:
             end_idx = (
                 sorted_leaders[b_id + 1] if b_id + 1 < len(sorted_leaders) else len(instructions)
             )
-            bb_instrs = instructions[start_idx:end_idx]
+            bb_instrs = [instr.clone() for instr in instructions[start_idx:end_idx]]
             bb = BasicBlock(block_id=b_id, instructions=bb_instrs)
             blocks.append(bb)
 
@@ -90,7 +91,6 @@ class ControlFlowGraph:
         for b_id, bb in enumerate(blocks):
             if bb.is_empty():
                 continue
-            # 前面已排除空基本块，这里可直接访问最后一条指令。
             term = bb.instructions[-1]
 
             if term.op == TACOp.CJMP:
@@ -125,13 +125,13 @@ class ControlFlowGraph:
 
     def get_post_order(self) -> List[BasicBlock]:
         """返回基本块的后序遍历，供后向数据流分析使用。"""
-        visited = set()
-        order = []
+        visited: Set[int] = set()
+        order: List[BasicBlock] = []
 
-        def dfs(bid: int):
+        def dfs(bid: int) -> None:
             visited.add(bid)
             if bid in self.block_map:
-                for succ in sorted(list(self.block_map[bid].successors)):
+                for succ in sorted(self.block_map[bid].successors):
                     if succ not in visited:
                         dfs(succ)
                 order.append(self.block_map[bid])
@@ -151,13 +151,14 @@ class ControlFlowGraph:
         """将控制流图导出为 Graphviz DOT 文本。"""
         dot_lines = ["digraph CFG {", '    node [shape=box, fontname="Courier"];']
         for bb in self.blocks:
-            label_content = f"BB{bb.block_id}:\\n" + "\\n".join(
-                str(i).replace('"', '\\"') for i in bb.instructions
-            )
+            escaped_instrs = [
+                str(i).replace("\\", "\\\\").replace('"', '\\"') for i in bb.instructions
+            ]
+            label_content = f"BB{bb.block_id}:\\n" + "\\n".join(escaped_instrs)
             dot_lines.append(f'    B{bb.block_id} [label="{label_content}"];')
 
         for bb in self.blocks:
-            for succ in sorted(list(bb.successors)):
+            for succ in sorted(bb.successors):
                 dot_lines.append(f"    B{bb.block_id} -> B{succ};")
 
         dot_lines.append("}")
@@ -170,6 +171,6 @@ class ControlFlowGraph:
             content = "<br/>".join(str(i).replace('"', "'") for i in bb.instructions)
             lines.append(f'    B{bb.block_id}["BB{bb.block_id}<br/>{content}"]')
         for bb in self.blocks:
-            for succ in sorted(list(bb.successors)):
+            for succ in sorted(bb.successors):
                 lines.append(f"    B{bb.block_id} --> B{succ}")
         return "\n".join(lines)

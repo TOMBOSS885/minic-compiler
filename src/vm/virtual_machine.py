@@ -1,6 +1,7 @@
-"""寄存器式虚拟机：预解码指令和标签，使用整数寄存器索引解释执行目标代码。"""
+"""寄存器式虚拟机：预解码指令和标签，使用整数操作码枚举与寄存器数组高效解释执行目标代码。"""
 
 from dataclasses import dataclass
+from enum import IntEnum
 from typing import Any, Dict, List, Tuple
 
 from src.codegen.target_instr import TargetProgram
@@ -15,55 +16,78 @@ class ExecutionResult:
     halted_normally: bool
 
 
-# 整数操作码，减少执行循环中的字符串比较
-OP_HALT = 0
-OP_LOADI = 1
-OP_MOV = 2
-OP_ADD = 3
-OP_SUB = 4
-OP_MUL = 5
-OP_DIV = 6
-OP_CMP_LT = 7
-OP_CMP_LE = 8
-OP_CMP_GT = 9
-OP_CMP_GE = 10
-OP_CMP_EQ = 11
-OP_CMP_NE = 12
-OP_NOT = 13
-OP_NEG = 14
-OP_AND = 15
-OP_OR = 16
-OP_CJMP = 17
-OP_JMP = 18
-OP_LABEL = 19
-OP_PRINT = 20
+class Opcode(IntEnum):
+    """目标虚拟机整数操作码定义，消除裸整型魔数并减少主循环字符串比较。"""
 
-OPCODE_MAP = {
-    "HALT": OP_HALT,
-    "LOADI": OP_LOADI,
-    "MOV": OP_MOV,
-    "ADD": OP_ADD,
-    "SUB": OP_SUB,
-    "MUL": OP_MUL,
-    "DIV": OP_DIV,
-    "CMP_LT": OP_CMP_LT,
-    "CMP_LE": OP_CMP_LE,
-    "CMP_GT": OP_CMP_GT,
-    "CMP_GE": OP_CMP_GE,
-    "CMP_EQ": OP_CMP_EQ,
-    "CMP_NE": OP_CMP_NE,
-    "NOT": OP_NOT,
-    "NEG": OP_NEG,
-    "AND": OP_AND,
-    "OR": OP_OR,
-    "CJMP": OP_CJMP,
-    "JMP": OP_JMP,
-    "LABEL": OP_LABEL,
-    "PRINT": OP_PRINT,
-}
+    HALT = 0
+    LOADI = 1
+    MOV = 2
+    ADD = 3
+    SUB = 4
+    MUL = 5
+    DIV = 6
+    CMP_LT = 7
+    CMP_LE = 8
+    CMP_GT = 9
+    CMP_GE = 10
+    CMP_EQ = 11
+    CMP_NE = 12
+    NOT = 13
+    NEG = 14
+    AND = 15
+    OR = 16
+    CJMP = 17
+    JMP = 18
+    LABEL = 19
+    PRINT = 20
 
 
-@dataclass
+# 保留模块级操作码常量别名，确保外部引用完全向后兼容。
+OP_HALT = int(Opcode.HALT)
+OP_LOADI = int(Opcode.LOADI)
+OP_MOV = int(Opcode.MOV)
+OP_ADD = int(Opcode.ADD)
+OP_SUB = int(Opcode.SUB)
+OP_MUL = int(Opcode.MUL)
+OP_DIV = int(Opcode.DIV)
+OP_CMP_LT = int(Opcode.CMP_LT)
+OP_CMP_LE = int(Opcode.CMP_LE)
+OP_CMP_GT = int(Opcode.CMP_GT)
+OP_CMP_GE = int(Opcode.CMP_GE)
+OP_CMP_EQ = int(Opcode.CMP_EQ)
+OP_CMP_NE = int(Opcode.CMP_NE)
+OP_NOT = int(Opcode.NOT)
+OP_NEG = int(Opcode.NEG)
+OP_AND = int(Opcode.AND)
+OP_OR = int(Opcode.OR)
+OP_CJMP = int(Opcode.CJMP)
+OP_JMP = int(Opcode.JMP)
+OP_LABEL = int(Opcode.LABEL)
+OP_PRINT = int(Opcode.PRINT)
+
+OPCODE_MAP: Dict[str, int] = {member.name: int(member) for member in Opcode}
+
+_BINARY_OPCODES = frozenset(
+    {
+        OP_ADD,
+        OP_SUB,
+        OP_MUL,
+        OP_DIV,
+        OP_CMP_LT,
+        OP_CMP_LE,
+        OP_CMP_GT,
+        OP_CMP_GE,
+        OP_CMP_EQ,
+        OP_CMP_NE,
+        OP_AND,
+        OP_OR,
+    }
+)
+_UNARY_OPCODES = frozenset({OP_NOT, OP_NEG})
+_DEST_OPCODES = frozenset({OP_LOADI, OP_MOV}) | _BINARY_OPCODES | _UNARY_OPCODES
+
+
+@dataclass(frozen=True)
 class DecodedInstruction:
     op: int
     dest: int
@@ -76,7 +100,7 @@ class DecodedInstruction:
 
 
 class VirtualMachine:
-    def __init__(self, max_instructions: int = 1000000):
+    def __init__(self, max_instructions: int = 1_000_000):
         if max_instructions <= 0:
             raise ValueError("max_instructions must be positive")
         self.max_instructions = max_instructions
@@ -84,23 +108,49 @@ class VirtualMachine:
         self.output_buffer: List[str] = []
         self.cycles = 0
 
-    def _parse_const_or_reg(self, val: Any, reg_to_id: Dict[str, int]) -> Tuple[int, bool]:
-        """返回数值及寄存器标记；标记为真时数值为寄存器索引，否则为立即数。"""
+    @staticmethod
+    def _parse_const_or_reg(val: Any, reg_to_id: Dict[str, int]) -> Tuple[int, bool]:
+        """解析操作数为立即数或寄存器索引；布尔标记为真时返回寄存器槽位。"""
         if val is None:
             return 0, False
         if isinstance(val, int):
-            return val, False
+            return int(val), False
         s = str(val)
-        if s.isdigit():
+        if s.isdigit() or (s.startswith("-") and s[1:].isdigit()):
             return int(s), False
-        if s.startswith("-") and s[1:].isdigit():
-            return int(s), False
-        # 布尔常量已在 IR 阶段变为整数；TRUE、False 等仍是合法的用户变量名。
-
-        # 将寄存器名称映射为数组索引
+        # 布尔字面量在 IR 阶段已转为整数 0/1，因此 TRUE/False 等仍视作合法变量名。
         if s not in reg_to_id:
             reg_to_id[s] = len(reg_to_id)
         return reg_to_id[s], True
+
+    @staticmethod
+    def _eval_binary_opcode(op: int, v1: int, v2: int) -> int:
+        """统一执行双操作数算术、关系与逻辑指令求值。"""
+        if op == OP_ADD:
+            return v1 + v2
+        if op == OP_SUB:
+            return v1 - v2
+        if op == OP_MUL:
+            return v1 * v2
+        if op == OP_DIV:
+            if v2 == 0:
+                raise RuntimeError("Runtime error: Division by zero")
+            return trunc_div(v1, v2)
+        if op == OP_CMP_LT:
+            return 1 if v1 < v2 else 0
+        if op == OP_CMP_LE:
+            return 1 if v1 <= v2 else 0
+        if op == OP_CMP_GT:
+            return 1 if v1 > v2 else 0
+        if op == OP_CMP_GE:
+            return 1 if v1 >= v2 else 0
+        if op == OP_CMP_EQ:
+            return 1 if v1 == v2 else 0
+        if op == OP_CMP_NE:
+            return 1 if v1 != v2 else 0
+        if op == OP_AND:
+            return 1 if (v1 != 0 and v2 != 0) else 0
+        return 1 if (v1 != 0 or v2 != 0) else 0
 
     def _compile_to_bytecode(
         self, program: TargetProgram
@@ -109,12 +159,14 @@ class VirtualMachine:
         label_to_pc: Dict[str, int] = {}
         instructions = program.instructions
 
-        # 第一遍扫描：建立标号到指令位置的映射
+        # 第一遍扫描：建立标号到指令计数的映射
         for idx, instr in enumerate(instructions):
             if instr.mnemonic == "LABEL":
+                if instr.arg1 is None or str(instr.arg1) == "":
+                    raise RuntimeError(f"LABEL instruction {idx} is missing a label name")
                 label_to_pc[str(instr.arg1)] = idx
 
-        # 第二遍扫描：解码为使用寄存器索引的指令结构
+        # 第二遍扫描：校验操作数完整性并预解码为整数槽位字节码
         decoded: List[DecodedInstruction] = []
         for idx, instr in enumerate(instructions):
             try:
@@ -125,7 +177,11 @@ class VirtualMachine:
                 ) from exc
 
             dest_id = -1
-            if instr.arg1 is not None and op_code not in (OP_JMP, OP_LABEL, OP_PRINT, OP_CJMP):
+            if op_code in _DEST_OPCODES:
+                if instr.arg1 is None or str(instr.arg1) == "":
+                    raise RuntimeError(
+                        f"{instr.mnemonic} instruction {idx} is missing a destination register"
+                    )
                 s_dest = str(instr.arg1)
                 if s_dest not in reg_to_id:
                     reg_to_id[s_dest] = len(reg_to_id)
@@ -138,29 +194,23 @@ class VirtualMachine:
             if op_code == OP_LOADI:
                 if instr.arg2 is None:
                     raise RuntimeError(f"LOADI instruction {idx} is missing an immediate value")
-                a1_val = int(instr.arg2)
+                try:
+                    a1_val = int(instr.arg2)
+                except (TypeError, ValueError) as exc:
+                    raise RuntimeError(
+                        f"LOADI instruction {idx} has invalid immediate value {instr.arg2!r}"
+                    ) from exc
             elif op_code == OP_MOV:
                 a1_val, a1_is_reg = self._parse_const_or_reg(instr.arg2, reg_to_id)
-            elif op_code in (
-                OP_ADD,
-                OP_SUB,
-                OP_MUL,
-                OP_DIV,
-                OP_CMP_LT,
-                OP_CMP_LE,
-                OP_CMP_GT,
-                OP_CMP_GE,
-                OP_CMP_EQ,
-                OP_CMP_NE,
-                OP_AND,
-                OP_OR,
-            ):
+            elif op_code in _BINARY_OPCODES:
                 a1_val, a1_is_reg = self._parse_const_or_reg(instr.arg2, reg_to_id)
                 a2_val, a2_is_reg = self._parse_const_or_reg(instr.arg3, reg_to_id)
-            elif op_code in (OP_NOT, OP_NEG):
+            elif op_code in _UNARY_OPCODES:
                 a1_val, a1_is_reg = self._parse_const_or_reg(instr.arg2, reg_to_id)
             elif op_code == OP_CJMP:
                 a1_val, a1_is_reg = self._parse_const_or_reg(instr.arg1, reg_to_id)
+                if instr.arg2 is None or instr.arg3 is None:
+                    raise RuntimeError(f"CJMP instruction {idx} is missing branch target labels")
                 try:
                     t_pc1 = label_to_pc[str(instr.arg2)]
                     t_pc2 = label_to_pc[str(instr.arg3)]
@@ -169,6 +219,8 @@ class VirtualMachine:
                         f"Unknown conditional jump target in instruction {idx}"
                     ) from exc
             elif op_code == OP_JMP:
+                if instr.arg1 is None:
+                    raise RuntimeError(f"JMP instruction {idx} is missing target label")
                 try:
                     t_pc1 = label_to_pc[str(instr.arg1)]
                 except KeyError as exc:
@@ -195,148 +247,74 @@ class VirtualMachine:
         return decoded, id_to_reg, len(reg_to_id)
 
     def run(self, program: TargetProgram) -> ExecutionResult:
+        """执行目标程序并返回独立的结果快照，局部变量驱动主循环避免残留状态干扰。"""
         decoded, id_to_reg, num_regs = self._compile_to_bytecode(program)
         regs: List[int] = [0] * max(num_regs, 1)
-        self.output_buffer.clear()
-        self.cycles = 0
+        output_lines: List[str] = []
+        cycles = 0
 
         pc = 0
         n_instr = len(decoded)
         max_cyc = self.max_instructions
         halted = False
 
-        while pc < n_instr and self.cycles < max_cyc:
-            inst = decoded[pc]
-            self.cycles += 1
-            op = inst.op
+        try:
+            while pc < n_instr and cycles < max_cyc:
+                inst = decoded[pc]
+                cycles += 1
+                op = inst.op
 
-            if op == OP_HALT:
-                halted = True
-                break
+                if op == OP_HALT:
+                    halted = True
+                    break
 
-            elif op == OP_LOADI:
-                regs[inst.dest] = inst.arg1_val
-                pc += 1
+                if op == OP_LOADI:
+                    regs[inst.dest] = inst.arg1_val
+                    pc += 1
+                elif op == OP_MOV:
+                    regs[inst.dest] = regs[inst.arg1_val] if inst.arg1_is_reg else inst.arg1_val
+                    pc += 1
+                elif op in _BINARY_OPCODES:
+                    v1 = regs[inst.arg1_val] if inst.arg1_is_reg else inst.arg1_val
+                    v2 = regs[inst.arg2_val] if inst.arg2_is_reg else inst.arg2_val
+                    regs[inst.dest] = self._eval_binary_opcode(op, v1, v2)
+                    pc += 1
+                elif op == OP_NOT:
+                    v1 = regs[inst.arg1_val] if inst.arg1_is_reg else inst.arg1_val
+                    regs[inst.dest] = 0 if v1 != 0 else 1
+                    pc += 1
+                elif op == OP_NEG:
+                    v1 = regs[inst.arg1_val] if inst.arg1_is_reg else inst.arg1_val
+                    regs[inst.dest] = -v1
+                    pc += 1
+                elif op == OP_CJMP:
+                    cond_val = regs[inst.arg1_val] if inst.arg1_is_reg else inst.arg1_val
+                    pc = inst.target_pc1 if cond_val != 0 else inst.target_pc2
+                elif op == OP_JMP:
+                    pc = inst.target_pc1
+                elif op == OP_LABEL:
+                    pc += 1
+                elif op == OP_PRINT:
+                    val = regs[inst.arg1_val] if inst.arg1_is_reg else inst.arg1_val
+                    output_lines.append(str(val))
+                    pc += 1
+                else:
+                    raise RuntimeError(f"Unknown target instruction opcode: {op}")
+        finally:
+            self.cycles = cycles
+            self.output_buffer = list(output_lines)
 
-            elif op == OP_MOV:
-                regs[inst.dest] = regs[inst.arg1_val] if inst.arg1_is_reg else inst.arg1_val
-                pc += 1
-
-            elif op == OP_ADD:
-                v1 = regs[inst.arg1_val] if inst.arg1_is_reg else inst.arg1_val
-                v2 = regs[inst.arg2_val] if inst.arg2_is_reg else inst.arg2_val
-                regs[inst.dest] = v1 + v2
-                pc += 1
-
-            elif op == OP_SUB:
-                v1 = regs[inst.arg1_val] if inst.arg1_is_reg else inst.arg1_val
-                v2 = regs[inst.arg2_val] if inst.arg2_is_reg else inst.arg2_val
-                regs[inst.dest] = v1 - v2
-                pc += 1
-
-            elif op == OP_MUL:
-                v1 = regs[inst.arg1_val] if inst.arg1_is_reg else inst.arg1_val
-                v2 = regs[inst.arg2_val] if inst.arg2_is_reg else inst.arg2_val
-                regs[inst.dest] = v1 * v2
-                pc += 1
-
-            elif op == OP_DIV:
-                v1 = regs[inst.arg1_val] if inst.arg1_is_reg else inst.arg1_val
-                v2 = regs[inst.arg2_val] if inst.arg2_is_reg else inst.arg2_val
-                if v2 == 0:
-                    raise RuntimeError("Runtime error: Division by zero")
-                # 整数除法向零截断，全程使用整数计算，避免浮点精度损失。
-                regs[inst.dest] = trunc_div(v1, v2)
-                pc += 1
-
-            elif op == OP_CMP_LT:
-                v1 = regs[inst.arg1_val] if inst.arg1_is_reg else inst.arg1_val
-                v2 = regs[inst.arg2_val] if inst.arg2_is_reg else inst.arg2_val
-                regs[inst.dest] = 1 if v1 < v2 else 0
-                pc += 1
-
-            elif op == OP_CMP_LE:
-                v1 = regs[inst.arg1_val] if inst.arg1_is_reg else inst.arg1_val
-                v2 = regs[inst.arg2_val] if inst.arg2_is_reg else inst.arg2_val
-                regs[inst.dest] = 1 if v1 <= v2 else 0
-                pc += 1
-
-            elif op == OP_CMP_GT:
-                v1 = regs[inst.arg1_val] if inst.arg1_is_reg else inst.arg1_val
-                v2 = regs[inst.arg2_val] if inst.arg2_is_reg else inst.arg2_val
-                regs[inst.dest] = 1 if v1 > v2 else 0
-                pc += 1
-
-            elif op == OP_CMP_GE:
-                v1 = regs[inst.arg1_val] if inst.arg1_is_reg else inst.arg1_val
-                v2 = regs[inst.arg2_val] if inst.arg2_is_reg else inst.arg2_val
-                regs[inst.dest] = 1 if v1 >= v2 else 0
-                pc += 1
-
-            elif op == OP_CMP_EQ:
-                v1 = regs[inst.arg1_val] if inst.arg1_is_reg else inst.arg1_val
-                v2 = regs[inst.arg2_val] if inst.arg2_is_reg else inst.arg2_val
-                regs[inst.dest] = 1 if v1 == v2 else 0
-                pc += 1
-
-            elif op == OP_CMP_NE:
-                v1 = regs[inst.arg1_val] if inst.arg1_is_reg else inst.arg1_val
-                v2 = regs[inst.arg2_val] if inst.arg2_is_reg else inst.arg2_val
-                regs[inst.dest] = 1 if v1 != v2 else 0
-                pc += 1
-
-            elif op == OP_NOT:
-                v1 = regs[inst.arg1_val] if inst.arg1_is_reg else inst.arg1_val
-                regs[inst.dest] = 0 if v1 != 0 else 1
-                pc += 1
-
-            elif op == OP_NEG:
-                v1 = regs[inst.arg1_val] if inst.arg1_is_reg else inst.arg1_val
-                regs[inst.dest] = -v1
-                pc += 1
-
-            elif op == OP_AND:
-                v1 = regs[inst.arg1_val] if inst.arg1_is_reg else inst.arg1_val
-                v2 = regs[inst.arg2_val] if inst.arg2_is_reg else inst.arg2_val
-                regs[inst.dest] = 1 if (v1 != 0 and v2 != 0) else 0
-                pc += 1
-
-            elif op == OP_OR:
-                v1 = regs[inst.arg1_val] if inst.arg1_is_reg else inst.arg1_val
-                v2 = regs[inst.arg2_val] if inst.arg2_is_reg else inst.arg2_val
-                regs[inst.dest] = 1 if (v1 != 0 or v2 != 0) else 0
-                pc += 1
-
-            elif op == OP_CJMP:
-                v = regs[inst.arg1_val] if inst.arg1_is_reg else inst.arg1_val
-                pc = inst.target_pc1 if v != 0 else inst.target_pc2
-
-            elif op == OP_JMP:
-                pc = inst.target_pc1
-
-            elif op == OP_LABEL:
-                pc += 1
-
-            elif op == OP_PRINT:
-                val = regs[inst.arg1_val] if inst.arg1_is_reg else inst.arg1_val
-                self.output_buffer.append(str(val))
-                pc += 1
-
-            else:
-                raise RuntimeError(f"Unknown target instruction opcode: {op}")
-
-        if not halted and pc < n_instr and self.cycles >= max_cyc:
+        if not halted and pc < n_instr and cycles >= max_cyc:
             raise TimeoutError(
                 "Execution exceeded maximum instruction limit (infinite loop detected)"
             )
 
-        # 把寄存器数组恢复为便于查看的名称到数值映射
         final_registers = {id_to_reg[i]: regs[i] for i in range(num_regs)}
-        self.registers = final_registers
+        self.registers = dict(final_registers)
 
         return ExecutionResult(
-            stdout="\n".join(self.output_buffer),
+            stdout="\n".join(output_lines),
             registers=final_registers,
-            cycles=self.cycles,
+            cycles=cycles,
             halted_normally=halted,
         )

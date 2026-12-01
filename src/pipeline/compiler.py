@@ -8,6 +8,7 @@ from src.common.symbol import SymbolTable
 from src.common.tac import TACProgram
 from src.common.token import Token
 from src.diagnostic import DiagnosticReporter
+from src.optimizer.cfg import ControlFlowGraph
 from src.optimizer.pass_manager import OptimizationReport
 from src.pipeline.artifacts import export_artifacts
 from src.pipeline.models import PipelineResult
@@ -78,9 +79,25 @@ class MiniCCompiler:
         return self.result.opt_report
 
     @property
+    def cfg(self) -> ControlFlowGraph | None:
+        return self.result.cfg
+
+    @property
+    def cfg_raw(self) -> ControlFlowGraph | None:
+        return self.result.cfg_raw
+
+    @property
     def target_prog(self) -> TargetProgram | None:
         return self.result.target_prog
 
     @property
+    def target_prog_raw(self) -> TargetProgram | None:
+        return self.result.target_prog_raw
+
+    @property
     def vm_result(self) -> ExecutionResult | None:
         return self.result.vm_result
+
+    @property
+    def raw_vm_cycles(self) -> int | None:
+        return self.result.raw_vm_cycles

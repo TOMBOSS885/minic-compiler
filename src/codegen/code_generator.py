@@ -1,4 +1,4 @@
-"""目标代码生成器：将 TAC 映射为寄存器式虚拟机指令，并支持寄存器分配表。"""
+"""目标代码生成器：将 TAC 映射为寄存器式虚拟机指令，支持可选汇编窥孔优化。"""
 
 from typing import Dict, Optional
 
@@ -26,7 +26,7 @@ class CodeGenerator:
 
     def __init__(self, reg_map: Optional[Dict[str, str]] = None):
         """reg_map 将变量和临时量映射到物理寄存器；省略时保留虚拟寄存器名。"""
-        self.reg_map = reg_map or {}
+        self.reg_map = dict(reg_map) if reg_map else {}
 
     def _resolve(self, var_or_const: Optional[Operand]) -> Operand:
         if var_or_const is None:
@@ -35,17 +35,16 @@ class CodeGenerator:
             return var_or_const
         return self.reg_map.get(var_or_const, var_or_const)
 
-    def generate(self, tac_prog: TACProgram) -> TargetProgram:
+    def generate(self, tac_prog: TACProgram, peephole: bool = True) -> TargetProgram:
+        """将三地址码翻译为目标指令序列；默认启用汇编级窥孔优化以兼容既有调用方。"""
         prog = TargetProgram()
 
         for tac in tac_prog.instructions:
             if tac.op == TACOp.ASSIGN_CONST:
-                # 常量赋值映射为 LOADI
                 dest = self._resolve(tac.result)
                 prog.add(TargetInstruction("LOADI", dest, tac.arg1))
 
             elif tac.op == TACOp.ASSIGN_VAR:
-                # 变量移动映射为 MOV
                 dest = self._resolve(tac.result)
                 src = self._resolve(tac.arg1)
                 prog.add(TargetInstruction("MOV", dest, src))
@@ -89,4 +88,4 @@ class CodeGenerator:
                 raise ValueError(f"Unsupported TAC operation: {tac.op!r}")
 
         prog.add(TargetInstruction("HALT"))
-        return PeepholeOptimizer.optimize_asm(prog)
+        return PeepholeOptimizer.optimize_asm(prog) if peephole else prog

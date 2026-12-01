@@ -1,6 +1,6 @@
 """三地址码定义：常量赋值、数据移动、二元和一元运算、条件跳转、无条件跳转、标号及输出。"""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 from typing import List, Optional, Set, Union
 
@@ -29,22 +29,26 @@ class TACInstruction:
     label_true: Optional[str] = None
     label_false: Optional[str] = None
 
+    def clone(self) -> "TACInstruction":
+        """返回当前指令的值拷贝，确保各优化阶段不原地篡改上游指令。"""
+        return replace(self)
+
     def __str__(self) -> str:
         if self.op == TACOp.ASSIGN_CONST:
             return f"{self.result} = {self.arg1}"
-        elif self.op == TACOp.ASSIGN_VAR:
+        if self.op == TACOp.ASSIGN_VAR:
             return f"{self.result} = {self.arg1}"
-        elif self.op == TACOp.BINARY:
+        if self.op == TACOp.BINARY:
             return f"{self.result} = {self.arg1} {self.operator} {self.arg2}"
-        elif self.op == TACOp.UNARY:
+        if self.op == TACOp.UNARY:
             return f"{self.result} = {self.operator} {self.arg1}"
-        elif self.op == TACOp.CJMP:
+        if self.op == TACOp.CJMP:
             return f"Cjmp ({self.result}, {self.label_true}, {self.label_false})"
-        elif self.op == TACOp.JMP:
+        if self.op == TACOp.JMP:
             return f"Jmp {self.arg1}"
-        elif self.op == TACOp.LABEL:
+        if self.op == TACOp.LABEL:
             return f"Label {self.arg1}"
-        elif self.op == TACOp.PRINT:
+        if self.op == TACOp.PRINT:
             return f"print {self.arg1}"
         return f"UNKNOWN_TAC({self.op})"
 
@@ -74,10 +78,14 @@ class TACInstruction:
 
 class TACProgram:
     def __init__(self, instructions: Optional[List[TACInstruction]] = None):
-        self.instructions: List[TACInstruction] = instructions or []
+        self.instructions: List[TACInstruction] = list(instructions) if instructions else []
 
     def add(self, instr: TACInstruction) -> None:
         self.instructions.append(instr)
+
+    def clone(self) -> "TACProgram":
+        """返回指令序列的深层值拷贝，保障原始中间代码不被后续优化污染。"""
+        return TACProgram([instr.clone() for instr in self.instructions])
 
     def to_string(self) -> str:
         return "\n".join(str(instr) for instr in self.instructions)

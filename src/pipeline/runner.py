@@ -7,6 +7,8 @@ from src.ir.ir_generator import IRGenerator
 from src.lexer.lexer import Lexer
 from src.optimizer.cfg import ControlFlowGraph
 from src.optimizer.pass_manager import Optimizer
+from src.optimizer.peephole import PeepholeOptimizer
+from src.optimizer.trace import PassStat
 from src.parser.parser import Parser
 from src.pipeline.models import (
     PipelineFailure,
@@ -67,6 +69,7 @@ class PipelineRunner:
 
         def optimize_ir() -> str:
             assert result.tac_raw is not None
+            result.cfg_raw = ControlFlowGraph.build(result.tac_raw)
             if optimize:
                 result.tac_opt, result.reg_map, result.opt_report = Optimizer().optimize(
                     result.tac_raw
@@ -80,7 +83,29 @@ class PipelineRunner:
         def generate_target() -> str:
             active = result.active_tac
             assert active is not None
-            result.target_prog = CodeGenerator(result.reg_map).generate(active)
+            if optimize and result.tac_raw is not None:
+                result.target_prog_raw = CodeGenerator().generate(result.tac_raw, peephole=False)
+                pre_peephole_asm = CodeGenerator(result.reg_map).generate(active, peephole=False)
+                result.target_prog = PeepholeOptimizer.optimize_asm(pre_peephole_asm)
+                if result.opt_report is not None:
+                    raw_asm_len = len(result.target_prog_raw.instructions)
+                    pre_asm_len = len(pre_peephole_asm.instructions)
+                    opt_asm_len = len(result.target_prog.instructions)
+                    result.opt_report.raw_asm_count = raw_asm_len
+                    result.opt_report.opt_asm_count = opt_asm_len
+                    result.opt_report.pass_stats.append(
+                        PassStat(
+                            name="目标汇编窥孔优化",
+                            before_count=pre_asm_len,
+                            after_count=opt_asm_len,
+                            detail=(
+                                f"消除自移动与冗余跳转 {pre_asm_len - opt_asm_len} 条"
+                                f"（对比未优化基线 {raw_asm_len} -> {opt_asm_len} 条）"
+                            ),
+                        )
+                    )
+            else:
+                result.target_prog = CodeGenerator(result.reg_map).generate(active)
             return f"生成 {len(result.target_prog.instructions)} 条目标指令"
 
         for stage, action in (
@@ -96,15 +121,36 @@ class PipelineRunner:
         return result
 
     def execute(self, result: PipelineResult) -> PipelineResult:
-        """仅执行通过编译的结果，不重新编译，也不执行残留目标程序。"""
+        """仅执行通过编译的结果，并在优化模式下安全测算未优化基线时钟周期供对比。"""
         if result.failure is not None or result.target_prog is None:
             return result
 
         def run_vm() -> str:
             assert result.target_prog is not None
             result.vm_result = None
-            result.vm_result = VirtualMachine(self.max_instructions).run(result.target_prog)
-            return f"执行 {result.vm_result.cycles} 个时钟周期"
+            result.raw_vm_cycles = None
+            vm_res = VirtualMachine(self.max_instructions).run(result.target_prog)
+            result.vm_result = vm_res
+
+            if vm_res.halted_normally:
+                if result.opt_report is not None:
+                    result.opt_report.opt_cycles = vm_res.cycles
+                if result.optimize and result.tac_raw is not None:
+                    baseline_prog = result.target_prog_raw or CodeGenerator().generate(
+                        result.tac_raw, peephole=False
+                    )
+                    try:
+                        baseline_res = VirtualMachine(self.max_instructions).run(baseline_prog)
+                    except (RuntimeError, TimeoutError):
+                        baseline_res = None
+                    if baseline_res is not None and baseline_res.halted_normally:
+                        result.raw_vm_cycles = baseline_res.cycles
+                        if result.opt_report is not None:
+                            result.opt_report.raw_cycles = baseline_res.cycles
+
+            if result.raw_vm_cycles is not None and result.raw_vm_cycles > vm_res.cycles:
+                return f"执行 {vm_res.cycles} 个时钟周期（未优化基线 {result.raw_vm_cycles} 周期）"
+            return f"执行 {vm_res.cycles} 个时钟周期"
 
         self._step(result, Stage.VM, run_vm)
         return result

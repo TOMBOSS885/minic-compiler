@@ -62,6 +62,9 @@ class PipelineResult:
     cfg: ControlFlowGraph | None = None
     target_prog: TargetProgram | None = None
     vm_result: ExecutionResult | None = None
+    cfg_raw: ControlFlowGraph | None = None
+    target_prog_raw: TargetProgram | None = None
+    raw_vm_cycles: int | None = None
 
     @property
     def active_tac(self) -> TACProgram | None:

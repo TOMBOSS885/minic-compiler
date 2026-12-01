@@ -1,4 +1,4 @@
-"""验证共享流水线的阶段边界、错误保留和重复调用行为。"""
+"""验证共享流水线的阶段边界、错误保留、可观测性指标与重复调用行为。"""
 
 import io
 import subprocess
@@ -18,9 +18,41 @@ class TestPipeline(unittest.TestCase):
         result = PipelineRunner().run("int a = 1 + 2; print(a);", optimize=True)
         self.assertIsNone(result.failure)
         self.assertTrue(all(stage.status == StageStatus.PASSED for stage in result.stages.values()))
+        assert result.vm_result is not None
+        assert result.tac_raw is not None
+        assert result.tac_opt is not None
         self.assertEqual(result.vm_result.stdout, "3")
         self.assertIn("1 + 2", result.tac_raw.to_string())
         self.assertNotIn("1 + 2", result.tac_opt.to_string())
+
+    def test_optimized_pipeline_records_dual_cfgs_asm_and_cycle_reduction(self):
+        code = """
+        int const_a = 10;
+        int const_b = 20;
+        int folded = const_a + const_b * 2;
+        int dead = 999;
+        print(folded);
+        """
+        compiler = MiniCCompiler(code, optimize=True)
+        self.assertEqual(compiler.execute(), "50")
+
+        self.assertIsNotNone(compiler.cfg_raw)
+        self.assertIsNotNone(compiler.cfg)
+        self.assertIsNotNone(compiler.target_prog_raw)
+        self.assertIsNotNone(compiler.target_prog)
+        self.assertIsNotNone(compiler.raw_vm_cycles)
+
+        report = compiler.opt_report
+        assert report is not None
+        assert compiler.vm_result is not None
+        assert compiler.raw_vm_cycles is not None
+        self.assertEqual(report.raw_cycles, compiler.raw_vm_cycles)
+        self.assertEqual(report.opt_cycles, compiler.vm_result.cycles)
+        self.assertGreater(compiler.raw_vm_cycles, compiler.vm_result.cycles)
+        self.assertGreater(report.raw_asm_count or 0, report.opt_asm_count or 0)
+        self.assertEqual(len(report.pass_stats), 6)
+        self.assertEqual(report.pass_stats[-1].name, "目标汇编窥孔优化")
+        self.assertIn("VM Cycles:", report.summary())
 
     def test_failures_keep_previous_outputs_and_skip_following_stages(self):
         cases = (
@@ -31,18 +63,21 @@ class TestPipeline(unittest.TestCase):
         )
         stages = list(Stage)
         for source, failed_stage in cases:
-            with self.subTest(stage=failed_stage):
-                result = PipelineRunner().run(source)
-                self.assertEqual(result.failure.stage, failed_stage)
-                position = stages.index(failed_stage)
-                for stage in stages[:position]:
-                    self.assertEqual(result.stages[stage].status, StageStatus.PASSED)
-                for stage in stages[position + 1 :]:
-                    self.assertEqual(result.stages[stage].status, StageStatus.PENDING)
-                if position > stages.index(Stage.PARSER):
-                    self.assertIsNotNone(result.ast)
-                if failed_stage == Stage.VM:
-                    self.assertIsNotNone(result.target_prog)
+            for optimize in (False, True):
+                with self.subTest(stage=failed_stage, optimize=optimize):
+                    result = PipelineRunner().run(source, optimize=optimize)
+                    assert result.failure is not None
+                    self.assertEqual(result.failure.stage, failed_stage)
+                    position = stages.index(failed_stage)
+                    for stage in stages[:position]:
+                        self.assertEqual(result.stages[stage].status, StageStatus.PASSED)
+                    for stage in stages[position + 1 :]:
+                        self.assertEqual(result.stages[stage].status, StageStatus.PENDING)
+                    if position > stages.index(Stage.PARSER):
+                        self.assertIsNotNone(result.ast)
+                    if failed_stage == Stage.VM:
+                        self.assertIsNotNone(result.target_prog)
+                        self.assertIsNone(result.raw_vm_cycles)
 
     def test_failed_recompile_does_not_keep_old_target_or_vm_result(self):
         compiler = MiniCCompiler("print(1);", optimize=True)
@@ -53,6 +88,7 @@ class TestPipeline(unittest.TestCase):
         self.assertIsNone(compiler.target_prog)
         self.assertIsNone(compiler.vm_result)
         self.assertIsNone(compiler.tac_opt)
+        self.assertIsNone(compiler.raw_vm_cycles)
 
     def test_empty_program_still_exports_all_available_stages(self):
         compiler = MiniCCompiler("", optimize=True)

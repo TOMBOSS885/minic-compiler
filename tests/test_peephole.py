@@ -1,9 +1,10 @@
-"""MiniC TAC 和汇编局部优化测试。"""
+"""MiniC TAC 和汇编局部窥孔优化测试。"""
 
 import unittest
 
 from src.codegen.target_instr import TargetInstruction, TargetProgram
 from src.common.tac import TACInstruction, TACOp, TACProgram
+from src.optimizer.pass_manager import Optimizer
 from src.optimizer.peephole import PeepholeOptimizer
 
 
@@ -20,7 +21,9 @@ class TestPeepholeOptimizer(unittest.TestCase):
                 TACInstruction(TACOp.BINARY, result="t5", arg1="e", arg2=1, operator="/"),
             ]
         )
+        before_text = tac.to_string()
         opt_tac = PeepholeOptimizer.optimize_tac(tac)
+        self.assertEqual(tac.to_string(), before_text)
         instrs = opt_tac.instructions
 
         # 验证加零化为变量移动
@@ -44,6 +47,22 @@ class TestPeepholeOptimizer(unittest.TestCase):
         # 验证除一化为变量移动
         self.assertEqual(instrs[4].op, TACOp.ASSIGN_VAR)
         self.assertEqual(instrs[4].arg1, "e")
+
+    def test_constant_identity_simplifies_to_assign_const_for_propagation(self):
+        # 验证 5 + 0 等常量恒等式化为 ASSIGN_CONST，使后续到达定义能继续传播常量
+        tac = TACProgram(
+            [
+                TACInstruction(TACOp.BINARY, result="x", arg1=5, arg2=0, operator="+"),
+                TACInstruction(TACOp.BINARY, result="y", arg1="x", arg2=1, operator="+"),
+                TACInstruction(TACOp.PRINT, arg1="y"),
+            ]
+        )
+        peephole_tac = PeepholeOptimizer.optimize_tac(tac)
+        self.assertEqual(peephole_tac.instructions[0].op, TACOp.ASSIGN_CONST)
+        self.assertEqual(peephole_tac.instructions[0].arg1, 5)
+
+        opt_tac, _, _ = Optimizer().optimize(tac)
+        self.assertIn("y = 6", opt_tac.to_string())
 
     def test_asm_self_move_elimination(self):
         asm = TargetProgram(
@@ -71,6 +90,23 @@ class TestPeepholeOptimizer(unittest.TestCase):
         opt_asm = PeepholeOptimizer.optimize_asm(asm)
         mnemonics = [i.mnemonic for i in opt_asm.instructions]
         self.assertEqual(mnemonics, ["LABEL", "HALT"])
+
+    def test_asm_unreachable_removal_cascades_with_fallthrough_jump_and_preserves_backedge(self):
+        # 剔除不可达代码后暴露出的紧邻跳转同样应被清除，同时保留向前回跳的循环跳转
+        asm = TargetProgram(
+            [
+                TargetInstruction("JMP", "L_entry"),
+                TargetInstruction("LOADI", "R0", 999),  # 不可达死指令
+                TargetInstruction("LABEL", "L_entry"),
+                TargetInstruction("LOADI", "R0", 1),
+                TargetInstruction("JMP", "L_entry"),  # 循环回边跳转不可误删
+                TargetInstruction("LABEL", "L_exit"),
+                TargetInstruction("HALT"),
+            ]
+        )
+        opt_asm = PeepholeOptimizer.optimize_asm(asm)
+        mnemonics = [i.mnemonic for i in opt_asm.instructions]
+        self.assertEqual(mnemonics, ["LABEL", "LOADI", "JMP", "LABEL", "HALT"])
 
 
 if __name__ == "__main__":
