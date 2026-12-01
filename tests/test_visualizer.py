@@ -281,6 +281,8 @@ class TestVisualizer(unittest.TestCase):
             simplify_stack=["x", "y"],
             reg_map={"x": "R0", "y": "R1"},
         )
+        result.opt_report.num_vars = 2
+        result.opt_report.num_regs = 2
         setattr(result.opt_report, "reaching_trace", mock_reach)
         setattr(result.opt_report, "liveness_trace", mock_live)
         setattr(result.opt_report, "reg_alloc_trace", mock_reg)
@@ -292,7 +294,15 @@ class TestVisualizer(unittest.TestCase):
         setattr(
             result.opt_report,
             "pass_stats",
-            [SimpleNamespace(name="常量传播", before_count=10, after_count=6, detail="折叠常量")],
+            [
+                SimpleNamespace(name="常量传播", before_count=10, after_count=6, detail="折叠常量"),
+                SimpleNamespace(
+                    name="干扰图构建与图着色分配",
+                    before_count=15,
+                    after_count=15,
+                    detail="2 个虚拟变量映射至 2 个物理寄存器",
+                ),
+            ],
         )
         setattr(result, "raw_vm_cycles", 99)
 
@@ -307,6 +317,9 @@ class TestVisualizer(unittest.TestCase):
         self.assertEqual(reach_view.converged_iterations, 2)
         self.assertEqual(live_view.eliminated_instructions, ["BB0: dead = 1"])
         self.assertEqual(reg_view.reg_map, {"x": "R0", "y": "R1"})
+        self.assertEqual(reg_view.pass_rows[1].before_count, 2)
+        self.assertEqual(reg_view.pass_rows[1].after_count, 2)
+        self.assertEqual(reg_view.pass_rows[1].delta_text, "2 变量 → 2 寄存器")
         self.assertEqual(metrics.raw_vm_cycles, 99)
         self.assertEqual(result.tac_raw.to_string() if result.tac_raw else "", raw_before)
 

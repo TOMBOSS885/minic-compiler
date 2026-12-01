@@ -519,7 +519,7 @@ def _compute_liveness_fallback(
                 if u not in bb_def:
                     bb_use.add(u)
             defined = instr.get_def()
-            if defined:
+            if defined and defined not in bb_use:
                 bb_def.add(defined)
         use_bb[bb.block_id] = bb_use
         def_bb[bb.block_id] = bb_def
@@ -686,7 +686,12 @@ def _extract_pass_contributions(
             after = int(getattr(stat, "after_count", 0))
             diff = after - before
             if "着色" in s_name or "寄存器" in s_name:
-                delta_str = f"{before} 变量 → {after} 寄存器"
+                fallback_regs = len(set(reg_map.values())) if reg_map else 0
+                n_vars = int(getattr(opt_report, "num_vars", num_vars))
+                n_regs = int(getattr(opt_report, "num_regs", fallback_regs))
+                before = n_vars
+                after = n_regs
+                delta_str = f"{n_vars} 变量 → {n_regs} 寄存器"
             else:
                 delta_str = f"{diff:+d} 条" if diff != 0 else "结构改写 / 无增减"
             rows.append(
