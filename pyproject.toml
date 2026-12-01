@@ -1,17 +1,78 @@
-# 全项目共用的代码风格和类型检查配置。
+# MiniC 编译器工程包元数据与静态质量门禁配置（PEP 621 标准）
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "minic-compiler"
+version = "1.0.0"
+description = "面向《编译原理课程设计》的 MiniC 简化编译器：完整实现词法、语法、独立语义、TAC 中间表示、数据流不动点分析与图着色寄存器分配、目标汇编虚拟机及交互式可视化工作台"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+keywords = [
+    "compiler",
+    "minic",
+    "three-address-code",
+    "dataflow-analysis",
+    "register-allocation",
+    "virtual-machine",
+    "streamlit",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Education",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Software Development :: Compilers",
+]
+# 核心编译流水线（词法/语法/语义/TAC/优化/汇编/VM/CLI）仅依赖 Python 标准库
+dependencies = []
+
+[project.optional-dependencies]
+ui = [
+    "streamlit==1.58.0",
+]
+dev = [
+    "streamlit==1.58.0",
+    "ruff==0.15.1",
+    "mypy==1.20.2",
+]
+
+[project.scripts]
+minic = "src.cli:main"
+
+[tool.setuptools]
+py-modules = ["minic_compiler"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src*", "visualizer*"]
+
 [tool.ruff]
 target-version = "py310"
 line-length = 100
 src = ["."]
-extend-exclude = ["submission_artifacts"]
+extend-exclude = [
+    "submission_artifacts",
+    ".venv",
+    "venv",
+    "build",
+    "dist",
+]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I"]
 
 [tool.mypy]
 python_version = "3.10"
-files = ["src", "visualizer", "minic_compiler.py"]
+files = ["src", "visualizer", "minic_compiler.py", "run_tests.py", "scripts"]
 check_untyped_defs = true
 ignore_missing_imports = true
 warn_unused_ignores = true
-

@@ -1,64 +1,73 @@
-# MiniC 编译器 Docker 部署与运维指南
+# MiniC 编译器 Docker 容器化部署与运维指南
 
-本项目已完全容器化封装，支持在任何支持 Docker 的 Linux / macOS / Windows 环境（包括 x86_64 和 ARM64/aarch64 架构）上一键部署与运行。
-
----
-
-## 一、服务访问与端口说明
-
-- **宿主机服务地址**：`http://100.77.243.98:8501`
-- **容器内端口**：`8501`
-- **服务类型**：MiniC 交互式全流程可视化工作台（基于 Streamlit）
+本项目已完成轻量化容器封装，支持在 Linux / macOS / Windows（兼容 `x86_64` 与 `arm64` 架构）环境中一键构建并运行交互式全流程编译工作台，也可直接在容器内执行命令行编译、自动化测试与产物导出。
 
 ---
 
-## 二、常用管理命令（在服务器端执行）
+## 一、容器镜像工程化设计要点
 
-进入项目部署目录：
+- **极简构建上下文（`< 1 MB`）**：`.dockerignore` 严格排除 `.git`、`.mypy_cache`、`.ruff_cache`、本地虚拟环境、离线规划文档及静态归档目录，避免百兆级本地缓存拖慢镜像构建。
+- **分层缓存加速**：`Dockerfile` 优先复制 `requirements.txt` 与 `requirements-ui.txt` 安装运行依赖（内置清华镜像源与官方 PyPI 自动回退机制）；日常修改编译器或界面源码时可直接命中依赖层缓存，实现秒级重构建。
+- **内置 Graphviz 与自愈健康检查**：镜像预装轻量 `graphviz` 渲染引擎（支撑 AST、CFG 与着色干扰图矢量化绘制）及 `curl` 探针，每 30 秒自动探测 `/_stcore/health` 端点。
+- **安全只读挂载**：`docker-compose.yml` 将宿主机 `./tests` 以只读模式（`:ro`）挂载入容器，防止容器运行期意外篡改标准测试集；`./submission_artifacts` 以读写模式挂载，支持容器内一键导出产物回写宿主机。
+
+---
+
+## 二、快速启动与生命周期管理
+
+### 1. 一键构建并后台启动（推荐）
+
 ```bash
-cd /opt/minic-compiler
+make docker-up
+# 或直接执行：
+docker compose up -d --build
 ```
 
-### 1. 启动服务（后台守护进程运行）
+启动完成后，在浏览器访问：
+- **本机访问**：`http://localhost:8501`
+- **局域网 / 云服务器访问**：`http://<服务器IP>:8501`
+
+如需自定义宿主机映射端口（例如改为 `8888`），可通过环境变量指定：
+
 ```bash
-docker compose up -d
+MINIC_PORT=8888 docker compose up -d
 ```
 
-### 2. 查看服务状态与健康检查
+### 2. 查看运行状态与健康检查结果
+
 ```bash
 docker compose ps
 ```
 
-### 3. 查看容器实时运行日志
+当 `STATUS` 列显示 `(healthy)` 时，表明 Streamlit 可视化工作台已就绪。
+
+### 3. 查看实时运行日志
+
 ```bash
 docker compose logs -f minic-compiler
 ```
 
-### 4. 停止并移除容器
-```bash
-docker compose down
-```
+### 4. 停止并清理容器
 
-### 5. 重新构建镜像并启动
 ```bash
-docker compose up -d --build
+make docker-down
+# 或直接执行：
+docker compose down
 ```
 
 ---
 
-## 三、在容器内执行命令行编译与测试
+## 三、在容器内执行命令行编译与测试验证
 
-### 1. 运行全部单元测试与集成测试
-```bash
-docker compose exec minic-compiler python3 run_tests.py
-```
+容器内已注册标准 `minic` 命令行入口与完整运行环境，无需宿主机安装 Python 即可执行全套验证：
 
-### 2. 运行单个 MiniC 源文件编译与执行
 ```bash
-docker compose exec minic-compiler python3 minic_compiler.py tests/correct/03_while_loop_sum.mc --run
-```
+# 1. 在容器内运行全部单元测试与正反例端到端测试
+docker compose exec minic-compiler python run_tests.py
 
-### 3. 开启进阶优化并导出全套产物
-```bash
-docker compose exec minic-compiler python3 minic_compiler.py tests/correct/05_optimization_benchmark.mc -O --all
+# 2. 使用 minic 命令开启数据流优化并展示全阶段输出
+docker compose exec minic-compiler minic tests/correct/05_optimization_benchmark.mc -O --all
+
+# 3. 在容器内批量生成全部正例的标准验收归档（自动同步至宿主机 submission_artifacts/）
+docker compose exec minic-compiler python scripts/export_examples.py
 ```

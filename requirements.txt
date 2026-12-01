@@ -1,2 +1,5 @@
-streamlit>=1.28.0
-graphviz
+# 核心编译器运行层依赖（对应 pyproject.toml 的 [project].dependencies）
+# 核心编译流水线（Lexer / Parser / Semantic / IR / Optimizer / CodeGen / VM / CLI）
+# 100% 基于 Python 3.10+ 标准库实现，零第三方运行时依赖。
+# 如需启动 Web 可视化工作台，请安装 requirements-ui.txt；
+# 如需参与开发与运行全量 CI 门禁，请安装 requirements-dev.txt。

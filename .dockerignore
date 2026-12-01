@@ -1,11 +1,39 @@
+# 版本控制与 CI 配置
 .git
 .gitignore
-__pycache__
-*.pyc
-*.pyo
-*.pyd
-.pytest_cache
+.github
+
+# 本地缓存与虚拟环境（防止 .mypy_cache 等百兆级缓存打入构建上下文）
+__pycache__/
+*.py[cod]
+*$py.class
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
 .coverage
+htmlcov/
+.venv/
+venv/
+env/
+build/
+dist/
+*.egg-info/
+
+# 课程参考资料、离线规划文档与静态归档产物（运行期按需通过数据卷挂载）
+docs/
+submission_artifacts/
 lecture_transcript.txt
 *.docx
+~$*
 .~*
+
+# 编辑器与本机环境配置
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.env
+.env.*
+.aws
+tmp/
+.tmp/

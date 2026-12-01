@@ -1,17 +1,39 @@
+# Python 字节码与打包构建产物
 __pycache__/
-*.pyc
-*.pyo
-.pytest_cache/
-.coverage
-dist/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
 build/
+dist/
+wheels/
 
-# 本地工具缓存与虚拟环境
+# 静态检查、测试覆盖率与本地虚拟环境缓存
 .mypy_cache/
 .ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
 .venv/
 venv/
-htmlcov/
+env/
 
-# 本机凭据不属于课程工程源码
+# 编辑器、操作系统与 Office 临时锁文件（保留原始任务书，仅忽略打开时产生的临时锁文件）
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.~*
+~$*.docx
+~$*.xlsx
+~$*.pptx
+
+# 本机环境变量、凭据与临时导出目录
+.env
+.env.*
 .aws
+tmp/
+.tmp/

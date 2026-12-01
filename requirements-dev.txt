@@ -1,5 +1,4 @@
-# 开发环境包含可视化，便于执行完整界面回归测试。
+# 开发、代码质量门禁与完整界面回归测试依赖（对应 pyproject.toml 的 [project.optional-dependencies].dev）
 -r requirements-ui.txt
 ruff==0.15.1
 mypy==1.20.2
-
