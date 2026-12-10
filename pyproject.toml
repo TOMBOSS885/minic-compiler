@@ -71,7 +71,7 @@ extend-exclude = [
 select = ["E4", "E7", "E9", "F", "I"]
 
 [tool.mypy]
-python_version = "3.10"
+python_version = "3.12"
 files = ["src", "visualizer", "minic_compiler.py", "run_tests.py", "scripts"]
 check_untyped_defs = true
 ignore_missing_imports = true
