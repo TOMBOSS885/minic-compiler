@@ -72,7 +72,7 @@ make install
    - 同步更新 `src/codegen/target_instr.py`、`src/codegen/code_generator.py` 与 `src/vm/virtual_machine.py`；
    - 涉及整数算术规则时统一复用 `src/common/arithmetic.py`，确保编译期常量折叠与运行期 VM 计算结果完全一致。
 6. **升级可视化工作台**：
-   - 仅在 `visualizer/`（`workbench.py`、`views.py`、`components.py`、`styles.css`）中修改，并在 `tests/test_visualizer.py` 中通过 Streamlit `AppTest` 补充交互断言。
+   - 按分层职责修改：`visualizer/adapters/`（纯 Python 分阶段数据适配，禁止导入 `streamlit`）负责把 `PipelineResult` 提取为展示模型；`visualizer/views/`（按前端/数据流/寄存器分配/后端诊断拆分的纯 UI 视图）、`components.py`、`workbench.py`、`styles.css` 负责渲染；并在 `tests/test_visualizer.py` 中补充适配层单测与 Streamlit `AppTest` 交互断言。
 7. **调整归档导出格式**：
    - 修改 `src/pipeline/artifacts.py`，运行 `tests/test_cli.py` 校验导出契约后，执行 `make artifacts` 统一更新 `submission_artifacts/`。
 

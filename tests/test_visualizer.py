@@ -1,5 +1,6 @@
-"""验证可视化工作台的指标盘、数据流迭代表、干扰图及安全转义诊断。"""
+"""验证可视化工作台的适配/视图分层解耦、指标盘、数据流迭代表、干扰图及安全转义诊断。"""
 
+import ast
 import importlib.util
 import unittest
 from html.parser import HTMLParser
@@ -301,6 +302,109 @@ class TestVisualizer(unittest.TestCase):
         self.assertEqual(reg_view.pass_rows[1].delta_text, "2 变量 → 2 寄存器")
         self.assertEqual(metrics.raw_vm_cycles, 99)
         self.assertEqual(result.tac_raw.to_string() if result.tac_raw else "", raw_before)
+
+
+class TestVisualizerArchitectureAndAdapters(unittest.TestCase):
+    """验证可视化数据适配层与视图渲染层严格解耦，且各阶段适配器可独立单测。"""
+
+    def _imported_modules(self, path: Path) -> set[str]:
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        modules: set[str] = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    modules.add(alias.name)
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                modules.add(node.module)
+        return modules
+
+    def test_adapters_do_not_import_streamlit_and_views_do_not_import_compiler_internals(self):
+        root = Path(__file__).resolve().parent.parent / "visualizer"
+        adapter_files = sorted((root / "adapters").glob("*.py"))
+        view_files = sorted((root / "views").glob("*.py"))
+        self.assertTrue(adapter_files)
+        self.assertTrue(view_files)
+
+        for path in adapter_files:
+            imported = self._imported_modules(path)
+            self.assertFalse(
+                any(m == "streamlit" or m.startswith("streamlit.") for m in imported),
+                f"数据适配层禁止导入 streamlit: {path.name}",
+            )
+
+        forbidden_core_prefixes = (
+            "src.lexer",
+            "src.parser",
+            "src.semantic",
+            "src.ir",
+            "src.optimizer",
+            "src.codegen",
+            "src.vm",
+            "src.common",
+        )
+        for path in view_files:
+            imported = self._imported_modules(path)
+            for mod in imported:
+                self.assertFalse(
+                    any(mod == p or mod.startswith(f"{p}.") for p in forbidden_core_prefixes),
+                    f"视图渲染层 {path.name} 不应直接依赖编译器内部模块 {mod}，请经由 adapters 层适配",
+                )
+
+    def test_all_stage_adapters_extract_structured_views_without_streamlit(self):
+        from src.pipeline.runner import PipelineRunner
+        from visualizer.adapters import (
+            extract_ast_view,
+            extract_cfg_view,
+            extract_dashboard_metrics,
+            extract_diagnostics_view,
+            extract_execution_view,
+            extract_liveness_view,
+            extract_reaching_def_view,
+            extract_reg_alloc_view,
+            extract_stage_cards,
+            extract_symbol_table_view,
+            extract_token_view,
+        )
+
+        source_path = Path(__file__).parent.resolve() / "correct" / "05_optimization_benchmark.mc"
+        source = source_path.read_text(encoding="utf-8")
+        result = PipelineRunner().run(source, source_path.name, optimize=True)
+
+        cards = extract_stage_cards(result)
+        metrics = extract_dashboard_metrics(result)
+        token_view = extract_token_view(result)
+        ast_view = extract_ast_view(result)
+        sym_view = extract_symbol_table_view(result)
+        cfg_view = extract_cfg_view(result)
+        reach_view = extract_reaching_def_view(result)
+        live_view = extract_liveness_view(result)
+        reg_view = extract_reg_alloc_view(result)
+        exec_view = extract_execution_view(result)
+        diag_view = extract_diagnostics_view(result, source, source_path.name)
+
+        self.assertEqual(len(cards), 6)
+        self.assertGreater(metrics.token_count or 0, 0)
+        assert token_view is not None
+        assert ast_view is not None
+        assert sym_view is not None
+        assert cfg_view is not None
+        assert reach_view is not None
+        assert live_view is not None
+        assert reg_view is not None
+
+        self.assertEqual(token_view.total_count, len(token_view.rows))
+        self.assertIn("digraph AST", ast_view.dot_source)
+        self.assertGreater(sym_view.symbol_count, 0)
+        self.assertTrue(cfg_view.has_comparison)
+        self.assertTrue(cfg_view.topology_rows)
+        self.assertTrue(reach_view.iteration_table_rows)
+        self.assertTrue(live_view.eliminated_instructions)
+        self.assertTrue(reg_view.allocation_table_rows)
+        self.assertTrue(reg_view.pass_table_rows)
+        self.assertTrue(exec_view.has_vm_result)
+        self.assertTrue(exec_view.register_rows)
+        self.assertFalse(diag_view.has_failure)
+        self.assertEqual(len(diag_view.status_rows), 7)
 
 
 if __name__ == "__main__":

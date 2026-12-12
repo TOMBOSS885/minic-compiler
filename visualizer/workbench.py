@@ -7,13 +7,13 @@ from pathlib import Path
 import streamlit as st
 
 from src.pipeline.runner import PipelineRunner
+from visualizer.adapters import extract_dashboard_metrics
 from visualizer.cases import PROJECT_ROOT, discover_cases
 from visualizer.components import (
     render_kpi_dashboard,
     render_masthead,
     render_stage_overview,
 )
-from visualizer.inspector import extract_dashboard_metrics
 from visualizer.views import (
     show_ast,
     show_cfg,

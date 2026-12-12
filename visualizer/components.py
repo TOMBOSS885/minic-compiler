@@ -8,8 +8,12 @@ import re
 import streamlit as st
 
 from src.diagnostic import DiagnosticReporter
-from src.pipeline.models import PipelineFailure, PipelineResult, Stage, StageStatus
-from visualizer.inspector import DashboardMetrics, extract_dashboard_metrics
+from src.pipeline.models import PipelineFailure, PipelineResult, Stage
+from visualizer.adapters.dashboard import (
+    DashboardMetrics,
+    extract_dashboard_metrics,
+    extract_stage_cards,
+)
 
 # 与干扰图节点填色完全对齐的物理寄存器调色板
 REGISTER_PALETTE = ("#ff9999", "#99ccff", "#99ff99", "#ffcc99", "#cc99ff", "#ffff99")
@@ -79,59 +83,9 @@ def render_masthead(filename: str, optimize: bool, has_failure: bool) -> None:
     )
 
 
-def _combined_backend_stage(outputs: PipelineResult) -> tuple[str, str]:
-    """合并目标代码生成与虚拟机执行状态，适配全景六大阶段状态栏。"""
-    cg = outputs.stages[Stage.CODEGEN]
-    vm = outputs.stages[Stage.VM]
-    if cg.status == StageStatus.FAILED:
-        return StageStatus.FAILED.value, f"目标码失败：{cg.detail}"
-    if vm.status == StageStatus.FAILED:
-        return StageStatus.FAILED.value, f"运行异常：{vm.detail}"
-    if cg.status == StageStatus.PASSED and vm.status == StageStatus.PASSED:
-        asm_n = len(outputs.target_prog.instructions) if outputs.target_prog is not None else 0
-        cyc_n = outputs.vm_result.cycles if outputs.vm_result is not None else 0
-        return StageStatus.PASSED.value, f"{asm_n} 条汇编 · {cyc_n} 周期"
-    if cg.status == StageStatus.PASSED:
-        return StageStatus.PENDING.value, cg.detail
-    return StageStatus.PENDING.value, cg.detail or "等待前置阶段通过"
-
-
 def render_stage_overview(outputs: PipelineResult) -> None:
     """渲染顶部六大编译阶段通关状态条（词法→语法→语义→中间代码→数据流优化→目标码与虚拟机）。"""
-    panoramic_stages: list[tuple[str, str, str, str]] = [
-        (
-            "01 · LEX",
-            "词法分析",
-            outputs.stages[Stage.LEXER].status.value,
-            outputs.stages[Stage.LEXER].detail,
-        ),
-        (
-            "02 · AST",
-            "语法分析",
-            outputs.stages[Stage.PARSER].status.value,
-            outputs.stages[Stage.PARSER].detail,
-        ),
-        (
-            "03 · SEM",
-            "语义分析",
-            outputs.stages[Stage.SEMANTIC].status.value,
-            outputs.stages[Stage.SEMANTIC].detail,
-        ),
-        (
-            "04 · TAC",
-            "中间代码",
-            outputs.stages[Stage.IR].status.value,
-            outputs.stages[Stage.IR].detail,
-        ),
-        (
-            "05 · OPT",
-            "数据流优化",
-            outputs.stages[Stage.OPTIMIZER].status.value,
-            outputs.stages[Stage.OPTIMIZER].detail,
-        ),
-    ]
-    backend_status, backend_detail = _combined_backend_stage(outputs)
-    panoramic_stages.append(("06 · ASM/VM", "目标码与虚拟机", backend_status, backend_detail))
+    stage_cards = extract_stage_cards(outputs)
 
     badge_map = {
         "通过": ("ok", "✓ 通过"),
@@ -139,16 +93,16 @@ def render_stage_overview(outputs: PipelineResult) -> None:
         "未执行": ("pending", "○ 待执行"),
     }
     cards = []
-    for step_code, title, status_val, detail in panoramic_stages:
-        cls_name, badge_label = badge_map.get(status_val, ("pending", status_val))
+    for card in stage_cards:
+        cls_name, badge_label = badge_map.get(card.status_value, ("pending", card.status_value))
         cards.append(
             f'<div class="stage-card {cls_name}">'
             '<div class="stage-top">'
-            f'<span class="stage-step">{html_lib.escape(step_code)}</span>'
+            f'<span class="stage-step">{html_lib.escape(card.step_code)}</span>'
             f'<span class="stage-badge {cls_name}">{html_lib.escape(badge_label)}</span>'
             "</div>"
-            f'<div class="name">{html_lib.escape(title)}</div>'
-            f'<div class="detail">{html_lib.escape(detail or "未执行")}</div>'
+            f'<div class="name">{html_lib.escape(card.title)}</div>'
+            f'<div class="detail">{html_lib.escape(card.detail or "未执行")}</div>'
             "</div>"
         )
     st.markdown(f'<div class="pipeline-track">{"".join(cards)}</div>', unsafe_allow_html=True)
