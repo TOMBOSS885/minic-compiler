@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import html as html_lib
-from pathlib import Path
 
 import streamlit as st
 
@@ -17,7 +16,6 @@ from visualizer.components import (
     show_blocked,
 )
 from visualizer.inspector import (
-    build_artifacts_zip,
     count_ast_nodes,
     extract_dashboard_metrics,
     extract_liveness_view,
@@ -593,33 +591,6 @@ def show_execution(outputs: PipelineResult, source_code: str, filename: str, cat
                 st.json(outputs.vm_result.registers)
     else:
         show_blocked(Stage.VM, failure, source_code, filename)
-
-    # 第三部分：沙盒内快捷验收产物导出面板
-    render_artifact_export_box(outputs, Path(filename).stem, key_suffix="sandbox")
-
-
-def render_artifact_export_box(
-    outputs: PipelineResult, base_name: str, key_suffix: str = "main"
-) -> None:
-    """渲染内存打包的全套课程设计验收产物（.zip）一键下载区。"""
-    zip_bytes, file_list = build_artifacts_zip(outputs, base_name)
-    if not file_list:
-        return
-
-    suffix_preview = " · ".join(f".{name.split('.', 1)[1]}" for name in file_list if "." in name)
-    _render_strip(
-        f"<strong>课程设计验收产物包</strong> · 已就绪 <strong>{len(file_list)}</strong> 个标准文件",
-        suffix_preview,
-    )
-    st.download_button(
-        label=f"↓ 一键下载全套课程设计验收产物 ({base_name}_artifacts.zip · {len(file_list)} 项)",
-        data=zip_bytes,
-        file_name=f"{base_name}_artifacts.zip",
-        mime="application/zip",
-        key=f"download_artifacts_zip_{key_suffix}",
-        type="primary",
-        width="stretch",
-    )
 
 
 def show_diagnostics(

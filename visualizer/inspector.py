@@ -1,10 +1,8 @@
-"""只读编译指标提取、数据流迭代回退计算与内存级验收产物打包器。"""
+"""只读编译指标提取与数据流迭代回退计算适配器。"""
 
 from __future__ import annotations
 
 import copy
-import io
-import zipfile
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -785,49 +783,3 @@ def _extract_pass_contributions(
 def format_set_display(items: list[str] | set[str], is_def_id: bool = False) -> str:
     """对外暴露的集合格式化辅助函数，供表格展示调用。"""
     return _format_set(items, is_def_id=is_def_id)
-
-
-def collect_artifact_files(outputs: PipelineResult, base_name: str) -> dict[str, str]:
-    """按课程设计验收标准收集当前已完成阶段的全部文本产物（未执行阶段绝不伪造）。"""
-    safe_base = base_name.strip() or "program"
-    files: dict[str, str] = {}
-
-    if outputs.tokens is not None:
-        header = f"{'Line':<4} | {'Col':<4} | {'TokenType':<16} | Value\n"
-        files[f"{safe_base}.token"] = (
-            header + "-" * 50 + "\n" + "\n".join(tok.format_tabular() for tok in outputs.tokens)
-        )
-    if outputs.ast is not None:
-        files[f"{safe_base}.ast.txt"] = ASTPrinter.to_text_tree(outputs.ast)
-        files[f"{safe_base}.ast.json"] = ASTPrinter.to_json(outputs.ast)
-        files[f"{safe_base}.ast.dot"] = ASTPrinter.to_dot(outputs.ast)
-    if outputs.symbol_table is not None:
-        files[f"{safe_base}.symbols.txt"] = outputs.symbol_table.format_tabular()
-    if outputs.tac_raw is not None:
-        files[f"{safe_base}.tac"] = outputs.tac_raw.to_string()
-    if outputs.tac_opt is not None:
-        files[f"{safe_base}.opt.tac"] = outputs.tac_opt.to_string()
-    if outputs.cfg is not None:
-        files[f"{safe_base}.cfg.dot"] = outputs.cfg.to_dot()
-    if outputs.target_prog is not None:
-        files[f"{safe_base}.asm"] = outputs.target_prog.to_string()
-    if outputs.vm_result is not None:
-        execution = outputs.vm_result
-        files[f"{safe_base}.result.txt"] = (
-            "=== Virtual Machine Execution Result ===\n"
-            f"Cycles Executed: {execution.cycles}\n"
-            f"Halted Normally: {execution.halted_normally}\n"
-            f"Final Registers / Variables: {execution.registers}\n"
-            f"Standard Output:\n{execution.stdout}"
-        )
-    return files
-
-
-def build_artifacts_zip(outputs: PipelineResult, base_name: str) -> tuple[bytes, list[str]]:
-    """在内存中打包当前程序的全部课程设计验收产物为 .zip 字节流。"""
-    files = collect_artifact_files(outputs, base_name)
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, mode="w", compression=zipfile.ZIP_DEFLATED) as archive:
-        for filename, content in files.items():
-            archive.writestr(filename, content + "\n")
-    return buffer.getvalue(), list(files.keys())

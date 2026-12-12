@@ -1,11 +1,25 @@
 digraph CFG {
     node [shape=box, fontname="Courier"];
-    B0 [label="BB0:\nlow = 0\nhigh = 3\n$t4 = 1\nCjmp ($t4, L0, L2)"];
-    B1 [label="BB1:\nLabel L0\nprint high\nJmp L1"];
-    B2 [label="BB2:\nLabel L2\nprint low"];
-    B3 [label="BB3:\nLabel L1"];
+    B0 [label="BB0:\nlow = 0\nhigh = 3\n$t0 = 1\nCjmp ($t0, L0, L1)"];
+    B1 [label="BB1:\nLabel L0\n$t1 = 1\nJmp L2"];
+    B2 [label="BB2:\nLabel L1\n$t1 = 0"];
+    B3 [label="BB3:\nLabel L2\nin_range = $t1\nCjmp (in_range, L3, L4)"];
+    B4 [label="BB4:\nLabel L3\n$t4 = 1\nJmp L5"];
+    B5 [label="BB5:\nLabel L4\n$t4 = 0"];
+    B6 [label="BB6:\nLabel L5\nCjmp ($t4, L6, L8)"];
+    B7 [label="BB7:\nLabel L6\nprint high\nJmp L7"];
+    B8 [label="BB8:\nLabel L8\nprint low"];
+    B9 [label="BB9:\nLabel L7"];
     B0 -> B1;
     B0 -> B2;
     B1 -> B3;
     B2 -> B3;
+    B3 -> B4;
+    B3 -> B5;
+    B4 -> B6;
+    B5 -> B6;
+    B6 -> B7;
+    B6 -> B8;
+    B7 -> B9;
+    B8 -> B9;
 }

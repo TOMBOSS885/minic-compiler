@@ -129,6 +129,11 @@ class IRGenerator(ASTVisitor):
         self.emit(TACInstruction(op=TACOp.PRINT, arg1=expr_res))
 
     def visit_binary(self, node: BinaryExpr) -> str:
+        if node.op == "&&":
+            return self._emit_short_circuit_and(node)
+        if node.op == "||":
+            return self._emit_short_circuit_or(node)
+
         left_res = node.left.accept(self)
         right_res = node.right.accept(self)
         temp = self.new_temp()
@@ -138,6 +143,50 @@ class IRGenerator(ASTVisitor):
             )
         )
         return temp
+
+    def _emit_short_circuit_and(self, node: BinaryExpr) -> str:
+        """按 C 语义短路翻译 &&：左操作数为假时直接置 0，跳过右操作数求值。"""
+        left_res = node.left.accept(self)
+        result_temp = self.new_temp()
+        label_rhs = self.new_label()
+        label_false = self.new_label()
+        label_end = self.new_label()
+
+        self.emit(
+            TACInstruction(
+                op=TACOp.CJMP, result=left_res, label_true=label_rhs, label_false=label_false
+            )
+        )
+        self.emit(TACInstruction(op=TACOp.LABEL, arg1=label_rhs))
+        self._emit_assignment(result_temp, node.right)
+        self.emit(TACInstruction(op=TACOp.JMP, arg1=label_end))
+
+        self.emit(TACInstruction(op=TACOp.LABEL, arg1=label_false))
+        self.emit(TACInstruction(op=TACOp.ASSIGN_CONST, result=result_temp, arg1=0))
+        self.emit(TACInstruction(op=TACOp.LABEL, arg1=label_end))
+        return result_temp
+
+    def _emit_short_circuit_or(self, node: BinaryExpr) -> str:
+        """按 C 语义短路翻译 ||：左操作数为真时直接置 1，跳过右操作数求值。"""
+        left_res = node.left.accept(self)
+        result_temp = self.new_temp()
+        label_true = self.new_label()
+        label_rhs = self.new_label()
+        label_end = self.new_label()
+
+        self.emit(
+            TACInstruction(
+                op=TACOp.CJMP, result=left_res, label_true=label_true, label_false=label_rhs
+            )
+        )
+        self.emit(TACInstruction(op=TACOp.LABEL, arg1=label_true))
+        self.emit(TACInstruction(op=TACOp.ASSIGN_CONST, result=result_temp, arg1=1))
+        self.emit(TACInstruction(op=TACOp.JMP, arg1=label_end))
+
+        self.emit(TACInstruction(op=TACOp.LABEL, arg1=label_rhs))
+        self._emit_assignment(result_temp, node.right)
+        self.emit(TACInstruction(op=TACOp.LABEL, arg1=label_end))
+        return result_temp
 
     def visit_unary(self, node: UnaryExpr) -> str:
         operand_res = node.operand.accept(self)

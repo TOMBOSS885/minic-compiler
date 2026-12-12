@@ -15,7 +15,6 @@ from visualizer.components import (
 )
 from visualizer.inspector import extract_dashboard_metrics
 from visualizer.views import (
-    render_artifact_export_box,
     show_ast,
     show_cfg,
     show_diagnostics,
@@ -102,7 +101,6 @@ def main() -> None:
             st.error(f"流水线在【{failure.stage.value}】阶段停止：{type(failure.error).__name__}")
         else:
             st.success("流水线已完成：全部编译与虚拟机执行阶段通过。")
-        render_artifact_export_box(outputs, case_stem, key_suffix="workspace")
 
     with lab_pane:
         view_functions = [

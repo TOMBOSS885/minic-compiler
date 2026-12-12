@@ -1,9 +1,7 @@
-"""验证可视化工作台的指标盘、数据流迭代表、干扰图、产物打包及安全转义诊断。"""
+"""验证可视化工作台的指标盘、数据流迭代表、干扰图及安全转义诊断。"""
 
 import importlib.util
-import io
 import unittest
-import zipfile
 from html.parser import HTMLParser
 from pathlib import Path
 from types import SimpleNamespace
@@ -194,43 +192,24 @@ class TestVisualizer(unittest.TestCase):
         joined_md = "\n".join(self.markdown_bodies(app))
         self.assertIn("-O0 原始直译模式", joined_md)
 
-    def test_in_memory_artifacts_zip_and_structured_trace_adapter(self):
+    def test_structured_trace_adapter_and_no_zip_download(self):
         from src.pipeline.runner import PipelineRunner
         from visualizer.inspector import (
-            build_artifacts_zip,
             extract_dashboard_metrics,
             extract_liveness_view,
             extract_reaching_def_view,
             extract_reg_alloc_view,
         )
 
+        # 验证界面中已移除一键下载课程包按钮
+        app = self.open_app()
+        self.assertFalse(app.exception)
+        self.assertEqual(len(app.get("download_button")), 0)
+
         source_path = Path(__file__).parent.resolve() / "correct" / "05_optimization_benchmark.mc"
         source = source_path.read_text(encoding="utf-8")
         result = PipelineRunner().run(source, source_path.name, optimize=True)
         raw_before = result.tac_raw.to_string() if result.tac_raw else ""
-
-        zip_bytes, file_list = build_artifacts_zip(result, "05_optimization_benchmark")
-        self.assertEqual(len(file_list), 10)
-        with zipfile.ZipFile(io.BytesIO(zip_bytes), "r") as archive:
-            names = set(archive.namelist())
-            for suffix in (
-                "token",
-                "ast.txt",
-                "ast.json",
-                "ast.dot",
-                "symbols.txt",
-                "tac",
-                "opt.tac",
-                "cfg.dot",
-                "asm",
-                "result.txt",
-            ):
-                self.assertIn(f"05_optimization_benchmark.{suffix}", names)
-
-        # 验证失败案例绝不伪造未执行阶段的验收产物
-        err_result = PipelineRunner().run("int bad = @;", "bad.mc", optimize=True)
-        _, err_files = build_artifacts_zip(err_result, "bad")
-        self.assertEqual(err_files, [])
 
         # 验证核心层挂载结构化追踪对象时可无缝读取，且原始中间代码零篡改
         assert result.opt_report is not None

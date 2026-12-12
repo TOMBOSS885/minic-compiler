@@ -1,4 +1,18 @@
 digraph CFG {
     node [shape=box, fontname="Courier"];
-    B0 [label="BB0:\nresult = 1\nscore = -1\nprint result\nprint score"];
+    B0 [label="BB0:\nleft = 1\nCjmp (left, L0, L1)"];
+    B1 [label="BB1:\nLabel L0\n$t0 = 1\nJmp L2"];
+    B2 [label="BB2:\nLabel L1\n$t0 = 0"];
+    B3 [label="BB3:\nLabel L2\nCjmp ($t0, L3, L4)"];
+    B4 [label="BB4:\nLabel L3\n$t2 = 1\nJmp L5"];
+    B5 [label="BB5:\nLabel L4\n$t2 = 0"];
+    B6 [label="BB6:\nLabel L5\nresult = $t2\nscore = -1\nprint result\nprint score"];
+    B0 -> B1;
+    B0 -> B2;
+    B1 -> B3;
+    B2 -> B3;
+    B3 -> B4;
+    B3 -> B5;
+    B4 -> B6;
+    B5 -> B6;
 }

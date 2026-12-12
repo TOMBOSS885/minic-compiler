@@ -82,6 +82,21 @@ class TestIRGenerator(unittest.TestCase):
         self.assertEqual(second_tac, "b = 2")
         self.assertEqual(first_program.to_string(), first_tac)
 
+    def test_logical_short_circuit_generates_control_flow_jumps(self):
+        """验证 && 与 || 在中间代码阶段采用 Cjmp + Label 控制流实现短路求值。"""
+        code = "int x = 0; bool a = (x != 0) && (10 / x > 1); bool b = (x == 0) || (10 / x > 1);"
+        ast = Parser(Lexer(code).tokenize(), code).parse()
+        SemanticAnalyzer().analyze(ast)
+        tac_prog = IRGenerator().generate(ast)
+
+        ops = [instr.op for instr in tac_prog.instructions]
+        self.assertGreaterEqual(ops.count(TACOp.CJMP), 2)
+        self.assertGreaterEqual(ops.count(TACOp.LABEL), 6)
+        self.assertGreaterEqual(ops.count(TACOp.JMP), 2)
+        # 短路翻译不应直接生成求值两侧的 && / || 二元指令
+        self.assertNotIn("&&", tac_prog.to_string())
+        self.assertNotIn("||", tac_prog.to_string())
+
 
 if __name__ == "__main__":
     unittest.main()
