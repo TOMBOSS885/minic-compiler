@@ -30,10 +30,10 @@
 ## 核心工程亮点
 
 - **零外部依赖纯净内核**：核心编译器（词法、递归下降语法、独立语义、TAC 中间表示、数据流优化、目标代码生成与虚拟机）100% 基于 Python 3.10+ 标准库构建，无任何第三方解析器生成器黑盒依赖。
-- **课堂理论 1:1 工程落地**：完整编码实现课堂精讲的 **控制流图（CFG）划分**、**前向到达定义分析（Reaching Definitions）与链式常量传播折叠**、**后向活跃变量分析（Live Variables）与异常安全死代码消除（DCE）**，以及 **干扰图（Interference Graph）构造与 Kempe 启发式图着色寄存器分配**。
-- **单一事实源共享流水线**：CLI 命令行、Streamlit 可视化界面与自动化集成测试共用无 I/O 副作用的 `PipelineRunner`；任一阶段报错立即阻断后续阶段，同时完整保留已生成的前序阶段快照供溯源调试。
+- **课堂理论 1:1 工程落地**：完整编码实现 C 风格 `&&`/`||` 短路求值控制流翻译、**控制流图（CFG）划分**、**前向到达定义分析（Reaching Definitions）与链式常量传播折叠**、**后向活跃变量分析（Live Variables）与异常安全死代码消除（DCE）**，以及 **干扰图（Interference Graph）构造与 Kempe 启发式图着色寄存器分配**。
+- **单一事实源与前后端解耦**：CLI 命令行、Streamlit 可视化界面与自动化集成测试共用无 I/O 副作用的 `PipelineRunner`；可视化层内部进一步按编译阶段严格拆分为 **纯 Python 数据适配层（`visualizer/adapters/`，零 Streamlit 依赖）** 与 **视图渲染层（`visualizer/views/`，不触碰编译器内部实现）**，并通过 AST 单元测试自动守护边界。
 - **Rust / Clang 风格精准源码诊断**：统一维护 `DiagnosticReporter`，在词法、语法、静态语义及运行时除零阶段输出精准的文件名、行列坐标、制表符对齐源码行与 `^` 指示符，绝不裸露底层解释器堆栈。
-- **工业级工程规范与自动化门禁**：标准 PEP 621 `pyproject.toml` 打包配置、零漂移三层依赖管理、`Makefile` 一键任务面板、精简容器化部署，以及覆盖 Python 3.10 / 3.12 / 3.14 的全自动 CI 门禁（Ruff + Mypy + AST 中文注释检查 + 双模式全量测试 + 归档一致性核验）。
+- **工业级工程规范与自动化门禁**：标准 PEP 621 `pyproject.toml` 打包配置、零漂移三层依赖管理、`Makefile` 一键任务面板、精简容器化部署，以及覆盖 Python 3.10 / 3.12 / 3.14 的全自动 CI 门禁（Ruff + Mypy + AST 中文注释检查 + 77 项全量单元测试 + 归档一致性核验）。
 
 ---
 
@@ -106,7 +106,7 @@ flowchart TB
     end
 
     subgraph Midend["中间表示与数据流优化中端（-O 开启）"]
-        IR["4. 中间代码生成 IRGenerator<br/>7 类标准三地址码 TAC · 临时量展平"]
+        IR["4. 中间代码生成 IRGenerator<br/>7 类标准三地址码 TAC · 短路求值控制流 · 临时量展平"]
         PEEP1["代数化简与强度削弱<br/>PeepholeOptimizer"]
         CFG["基本块划分与控制流图<br/>ControlFlowGraph (PO / RPO)"]
         RD["前向到达定义不动点迭代<br/>gen/kill · 链式常量传播与折叠"]
@@ -131,7 +131,7 @@ flowchart TB
 | **公共契约层** | `src/common/`, `src/diagnostic.py` | 定义 Token、AST、作用域符号、TAC、算术截断规则与统一源码指针诊断格式 | 依赖具体上层流程或 UI 框架 |
 | **领域编译层** | `src/lexer` ~ `src/vm` | 纯粹的数据结构转换、静态检查、数据流不动点迭代、目标指令生成与解释执行 | 直接打印终端输出、写磁盘文件、原地篡改输入快照 |
 | **流水线编排层** | `src/pipeline/` | 串联七大阶段、捕获异常并封装 `PipelineResult`、序列化标准验收归档 | 导入 `streamlit` 或耦合命令行 `sys.exit` |
-| **交互表现层** | `src/cli.py`, `visualizer/` | 解析用户参数、渲染图表/数据流迭代过程表/彩色终端、设置进程退出码 | 自行实现任何词法、语法、语义或优化逻辑 |
+| **交互表现层** | `src/cli.py`, `visualizer/adapters/`, `visualizer/views/` | CLI 解析参数并设置退出码；`adapters/` 纯 Python 提取各阶段只读展示模型；`views/` 与 `workbench.py` 仅负责 Streamlit 布局与渲染 | `adapters/` 导入 `streamlit`、`views/` 直接操作编译器内部结构、或在 UI 中复制编译逻辑 |
 
 ---
 
@@ -167,25 +167,38 @@ minic-compiler/
 │   ├── codegen/                      # TAC → 寄存器式目标汇编代码生成器
 │   ├── vm/                           # 目标汇编虚拟机执行引擎
 │   └── pipeline/                     # PipelineRunner 统一调度器与验收产物导出器
-├── visualizer/                       # Streamlit 交互式全流程可视化工作台
+├── visualizer/                       # Streamlit 交互式全流程可视化工作台（适配层与视图层严格解耦）
 │   ├── app.py                        # Web 应用启动入口
-│   ├── workbench.py                  # 源码编辑区、案例切换器与多维标签页编排
-│   ├── views.py                      # Token/AST/符号表/TAC/数据流/CFG/汇编/VM 专业视图
-│   ├── components.py                 # 转义安全的彩色终端、阶段状态徽章与诊断面板
-│   ├── cases.py                      # 动态加载 tests/cases.json 与源码库
-│   └── styles.css                    # 界面主题、布局层级与等宽终端样式
+│   ├── workbench.py                  # 侧边栏控制台、顶部全景总览与 7 大标签页主布局
+│   ├── components.py                 # 顶部铭牌、6 阶段通关条、6 项 KPI 仪表盘、寄存器图例与安全终端
+│   ├── cases.py                      # 动态加载 tests/cases.json 与正反例源码库
+│   ├── inspector.py                  # 数据适配层兼容门面（统一转发 visualizer.adapters）
+│   ├── styles.css                    # 界面主题、布局层级与等宽终端样式
+│   ├── adapters/                     # 数据适配层（纯 Python 只读提取，零 Streamlit 依赖）
+│   │   ├── common.py                 # 集合格式化、AST 节点/树深统计与基线 CFG/汇编提取
+│   │   ├── dashboard.py              # 顶部 6 阶段状态卡与 6 大核心 KPI 指标适配
+│   │   ├── frontend.py               # 词法流、AST 多维表示与静态作用域符号表适配
+│   │   ├── dataflow.py               # CFG 拓扑对照、前向到达定义与后向活跃变量/DCE 适配
+│   │   ├── regalloc.py               # 变量干扰图、Kempe 图着色映射与各 Pass 贡献统计适配
+│   │   └── backend.py                # TAC/ASM 对照、虚拟机运行快照与全阶段诊断审计适配
+│   └── views/                        # 视图渲染层（纯 Streamlit UI，与编译阶段一一对应）
+│       ├── _shared.py                # 共享紧凑标题条渲染辅助
+│       ├── frontend.py               # Tab 1 词法流、Tab 2 语法树、Tab 3 符号表视图
+│       ├── dataflow.py               # Tab 4 CFG 优化对照、到达定义与活跃变量/DCE 视图
+│       ├── regalloc.py               # Tab 5 变量干扰图与 Kempe 图着色视图
+│       └── backend.py                # Tab 6 目标码与 VM 沙盒、Tab 7 全阶段诊断视图
 ├── tests/                            # 单元测试、子进程集成测试与标准案例库
 │   ├── cases.json                    # 正反例中文描述、预期标准输出与预期拦截阶段的唯一清单
 │   ├── correct/*.mc                  # 11 个标准正确测试程序
 │   ├── error/*.mc                    # 16 个覆盖词法/语法/语义/运行时的错误测试程序
-│   └── test_*.py                     # 11 个维度的自动化测试模块
+│   └── test_*.py                     # 11 个测试模块（共 77 项单元测试与集成/架构守卫测试）
 ├── scripts/                          # 工程化辅助脚本
 │   ├── check_comments.py             # 基于 tokenize 与 AST 的全仓中文注释与文档字符串门禁
 │   └── export_examples.py            # 批量运行正例、核验标准输出并生成全套归档产物
 └── submission_artifacts/             # 11 组正例自动生成的标准验收产物归档（case1 ~ case11）
 ```
 
-> 根目录保留原始课程任务书（`.docx`）与课堂讲解转录文本（`lecture_transcript.txt`）供课程对照查阅，并通过 `.dockerignore` 自动隔离在容器构建上下文之外。
+> 根目录保留原始课程任务书与课堂参考文档（`.docx`）供对照查阅，并通过 `.dockerignore` 自动隔离在容器构建上下文之外。
 
 ---
 
@@ -198,7 +211,7 @@ minic-compiler/
 | **词法分析** | `Lexer` | 源码字符串 → `list[Token]` | 最长前缀匹配双字符运算符（`==`, `!=`, `<=`, `>=`, `&&`, `||`），支持 `//` 与 `/* ... */` 注释，精确维护行列号 |
 | **语法分析** | `Parser`, `ASTPrinter` | `list[Token]` → `Program` AST | 纯手写递归下降；严格编码 `\|\|` → `&&` → `==/!=` → `</<=/>/>=` → `+/-` → `*//` → 一元 `!/ -` → 括号优先级；支持文本树、JSON 与 Graphviz DOT 导出 |
 | **语义分析** | `SemanticAnalyzer` | AST → 类型修饰 AST + `SymbolTable` | 独立遍历 AST；树形词法作用域支持内层变量遮蔽（生成唯一 `$scope` 存储名）；严格校验 `int`/`bool` 类型相容与跨分支确定性初始化 |
-| **中间代码** | `IRGenerator` | 已检查 AST → `TACProgram` | 展平复合表达式为 `$t0, $t1...` 临时量与 `L0, L1...` 标号，严格输出课程规定的 7 类三地址码及 `print` 扩展指令 |
+| **中间代码** | `IRGenerator` | 已检查 AST → `TACProgram` | 展平复合表达式为 `$t0, $t1...` 临时量与 `L0, L1...` 标号；`&&`/`||` 采用 `Cjmp + Label + Jmp` 实现标准短路求值；严格输出课程规定的 7 类三地址码及 `print` 扩展指令 |
 | **控制流图** | `ControlFlowGraph` | `TACProgram` → 基本块有向图 | 按首指令（Leader）三原则切分 `BasicBlock`，维护前驱/后继边，提供后序（PO）与逆后序（RPO）遍历序列 |
 | **数据流优化** | `Optimizer` | 原始 TAC → 优化 TAC + `reg_map` | 窥孔代数化简 → 前向 RPO 到达定义不动点迭代（链式常量传播折叠） → 后向 PO 活跃变量不动点迭代（保留除零异常的闭环死代码消除） → 干扰图 Kempe 图着色寄存器分配 |
 | **目标代码** | `CodeGenerator` | 活跃 TAC + `reg_map` → `TargetProgram` | 生成类 RISC 寄存器式目标指令（`LOADI`, `MOV`, `ADD`~`DIV`, `CMP_*`, `JMP`, `CJMP`, `PRINT`, `HALT`），内置冗余传送与无效跳转清理 |
@@ -209,6 +222,7 @@ minic-compiler/
 - **数据类型与常量**：支持 `int`（任意精度十进制整数）与 `bool`（`true` / `false`，输出时映射为 `1` / `0`），严禁隐式类型转换。
 - **控制流与作用域**：支持 `{ ... }` 嵌套词法作用域、`if-else` 分支、`while` 循环及 `print(expr);` 输出原语。
 - **确定性初始化规则**：变量读取前必须在**所有可达控制流路径**上已完成赋值（`if-else` 取两分支已初始化集合的交集；`while` 循环体不假定至少执行一次）。
+- **逻辑短路求值**：`&&` 与 `||` 在中间代码阶段翻译为显式条件跳转控制流，左操作数已能决定布尔结果时严格跳过右操作数求值（如 `(x != 0) && (10 / x > 1)` 在 `-O0` 与 `-O` 下均安全返回 `false` 而不会触发除零）。
 - **整数除法语义**：编译期常量折叠与运行期 VM 统一调用 `src/common/arithmetic.py` 中的 `trunc_div`，严格执行与 C 语言一致的**向零截断**（例如 `-7 / 2 == -3`），并拦截除零异常。
 
 ---
@@ -258,8 +272,16 @@ else:
 
 执行 `make ui`（或 `python -m streamlit run visualizer/app.py`）即可打开全流程交互工作台：
 
-- **实时编辑与案例一键切换**：内置全部 11 个正例与 16 个反例模板，支持在线修改 MiniC 源码、一键开关 `-O` 数据流优化。
-- **全生命周期透视视图**：覆盖词法 Token 表、可缩放 Graphviz AST 图形树（含文本树与 JSON 结构）、作用域符号表、优化前后三地址码并排对比、数据流不动点迭代表格（到达定义 `gen/kill` + `IN/OUT`、活跃变量 `use/def` + `IN/OUT`）、CFG 控制流图与寄存器配色干扰图、目标汇编指令及虚拟机终端状态面板。
+- **实时编辑与案例一键切换**：内置全部 11 个正例与 16 个反例模板，支持在线修改 MiniC 源码、一键开关 `-O` 数据流优化与宽屏叠放模式，顶部实时汇总 6 阶段通关状态与 6 大核心 KPI（含 TAC 精简率、寄存器压缩比与 VM 节省周期数）。
+- **七大阶段透视实验室**：
+  1. `1. 词法流`：Token 分类统计与行列定位数据表；
+  2. `2. 语法树`：Graphviz 图形树、结构化文本树、JSON 与 DOT 源码四维切换；
+  3. `3. 符号表`：词法作用域层次、`storage_name` 同名遮蔽隔离与初始化状态表；
+  4. `4. CFG与数据流`：优化前后 CFG 双图对比、基本块拓扑表、前向到达定义（`gen/kill` + RPO 逐轮 `IN/OUT`）及后向活跃变量（`use/def` + PO 逐轮 `OUT/IN` + 链式 DCE 高亮）；
+  5. `5. 干扰图着色`：彩色变量干扰图、物理寄存器分时复用图例、Kempe 压栈/弹栈着色顺序、冲突度数表及各优化 Pass 逐步贡献表；
+  6. `6. 目标码与VM`：原始 TAC / 优化后 TAC / 目标汇编三栏对比、未优化基线汇编对照、虚拟机标准输出终端与寄存器终值快照；
+  7. `7. 阶段诊断`：七大内部阶段通关审计表与 HTML 安全转义的行列光标错误终端。
+- **适配层与视图层按阶段解耦**：`visualizer/adapters/`（纯 Python 数据适配）与 `visualizer/views/`（纯 Streamlit 视图渲染）按「前端 / 数据流 / 寄存器分配 / 后端诊断 / 总览」对称拆分，既支持脱离 Streamlit 独立单测，也便于团队按编译阶段并行协作与答辩讲解。
 - **渐进式故障保留**：当代码存在语法错误时仍可查看已生成的词法 Token 流；存在语义或运行时除零错误时仍可完整审阅 AST、符号表或已生成的目标汇编。
 
 ---
