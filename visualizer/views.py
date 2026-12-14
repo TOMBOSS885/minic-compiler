@@ -16,7 +16,10 @@ from visualizer.components import (
     render_terminal,
     show_blocked,
 )
+from visualizer.dataflow import render_replay
 from visualizer.inspector import (
+    LivenessView,
+    ReachingDefView,
     build_artifacts_zip,
     count_ast_nodes,
     extract_dashboard_metrics,
@@ -135,20 +138,23 @@ def show_symbols(outputs: PipelineResult, source_code: str, filename: str, categ
         show_blocked(Stage.SEMANTIC, failure, source_code, filename)
 
 
-def show_cfg(outputs: PipelineResult, source_code: str, filename: str, category: str) -> None:
+def show_cfg(
+    outputs: PipelineResult, source_code: str, filename: str, category: str, *, demo: bool = False
+) -> None:
     """展示控制流图（支持优化前后对照）及课堂核心前向/后向数据流不动点迭代实验室。"""
     failure = outputs.failure
     if outputs.cfg is None:
         show_blocked(Stage.OPTIMIZER, failure, source_code, filename)
         return
 
-    tab_cfg, tab_reach, tab_live = st.tabs(
-        [
-            "控制流图 (CFG)",
-            "前向：到达定义不动点",
-            "后向：活跃变量与死代码消除",
-        ]
-    )
+    labels = ["控制流图 (CFG)", "前向 · 到达定义", "后向 · 活跃变量与死代码消除"]
+    if demo:
+        labels.append("干扰图与寄存器")
+    tabs = st.tabs(labels, default=labels[1] if demo else labels[0])
+    tab_cfg, tab_reach, tab_live = tabs[:3]
+    if demo:
+        with tabs[3]:
+            show_interference_and_regalloc(outputs, source_code, filename, category)
 
     with tab_cfg:
         _render_cfg_subview(outputs)
@@ -233,32 +239,20 @@ def _render_reaching_subview(outputs: PipelineResult) -> None:
         st.info("当前阶段尚未生成三地址码，无法执行到达定义分析。")
         return
 
-    rpo_text = " → ".join(f"BB{b}" for b in reach.rpo_order) if reach.rpo_order else "无基本块"
-    st.markdown(
-        '<div class="theory-card">'
-        '<div class="theory-header">'
-        '<span class="theory-title">前向数据流分析 · 到达定义（Reaching Definitions）</span>'
-        f'<span class="theory-meta">逆后序 RPO: {html_lib.escape(rpo_text)} · '
-        f"共 {reach.converged_iterations} 轮收敛至不动点</span>"
-        "</div>"
-        '<div class="equation-grid">'
-        '<div class="equation-box">'
-        '<div class="equation-label">多前驱汇合方程（沿控制流正向取并集）</div>'
-        '<div class="equation-expr">IN[B] = ⋃_{P ∈ pred(B)} OUT[P]</div>'
-        "</div>"
-        '<div class="equation-box">'
-        '<div class="equation-label">传递函数（生成新定义并杀死同名旧定义）</div>'
-        '<div class="equation-expr">OUT[B] = gen[B] ∪ (IN[B] − kill[B])</div>'
-        "</div>"
-        "</div>"
-        "</div>",
-        unsafe_allow_html=True,
-    )
-
-    if not reach.definitions:
-        st.info("当前程序不包含任何变量定义指令，所有基本块的 gen/kill 与 IN/OUT 均为空集 ∅。")
+    if not reach.block_ids:
+        st.info("当前程序没有三地址码，无法划分基本块。")
         return
+    if reach.trace is not None:
+        render_replay(reach.trace, outputs)
 
+    with st.expander("到达定义方程、定义点与各轮全集合"):
+        st.markdown("IN[B] = ⋃_{P ∈ pred(B)} OUT[P]　　OUT[B] = gen[B] ∪ (IN[B] − kill[B])")
+        st.caption("集合元素是定义点编号。同一变量在块内被多次赋值时，只有末次定义进入 gen。")
+        _render_reaching_tables(reach)
+
+
+def _render_reaching_tables(reach: ReachingDefView) -> None:
+    """保留定义字典和完整的轮次矩阵用于横向核对。"""
     col_defs, col_gk = st.columns([1.05, 0.95])
     with col_defs:
         st.caption(f"1. 全局定义点编号表（共 {len(reach.definitions)} 个定义点 d_i）")
@@ -272,7 +266,10 @@ def _render_reaching_subview(outputs: PipelineResult) -> None:
             }
             for d in reach.definitions
         ]
-        st.dataframe(def_rows, width="stretch", hide_index=True)
+        if def_rows:
+            st.dataframe(def_rows, width="stretch", hide_index=True)
+        else:
+            st.caption("没有变量定义，所有到达定义集合均为空。")
 
     with col_gk:
         st.caption("2. 各基本块 gen[B]（生成集合）与 kill[B]（杀死集合）")
@@ -312,28 +309,20 @@ def _render_liveness_subview(outputs: PipelineResult) -> None:
         st.info("当前阶段尚未生成三地址码，无法执行活跃变量分析。")
         return
 
-    po_text = " → ".join(f"BB{b}" for b in live.po_order) if live.po_order else "无基本块"
-    st.markdown(
-        '<div class="theory-card">'
-        '<div class="theory-header">'
-        '<span class="theory-title">后向数据流分析 · 活跃变量（Live Variable Analysis）</span>'
-        f'<span class="theory-meta">后序逆向 PO: {html_lib.escape(po_text)} · '
-        f"共 {live.converged_iterations} 轮逆向收敛至不动点</span>"
-        "</div>"
-        '<div class="equation-grid">'
-        '<div class="equation-box">'
-        '<div class="equation-label">多后继汇合方程（从下往上先求出口 OUT）</div>'
-        '<div class="equation-expr">OUT[B] = ⋃_{S ∈ succ(B)} IN[S]</div>'
-        "</div>"
-        '<div class="equation-box">'
-        '<div class="equation-label">逆向传递函数（先用变量加入，重定义变量截断活性）</div>'
-        '<div class="equation-expr">IN[B] = use[B] ∪ (OUT[B] − def[B])</div>'
-        "</div>"
-        "</div>"
-        "</div>",
-        unsafe_allow_html=True,
-    )
+    if not live.block_ids:
+        st.info("当前程序没有三地址码，无法划分基本块。")
+        return
+    if live.trace is not None:
+        render_replay(live.trace, outputs)
+    _render_eliminations(live, outputs.optimize)
+    with st.expander("活跃变量方程、局部集合与各轮全集合"):
+        st.markdown("OUT[B] = ⋃_{S ∈ succ(B)} IN[S]　　IN[B] = use[B] ∪ (OUT[B] − def[B])")
+        st.caption("集合元素是变量。块级 def 记录读取前写入的变量，语句级 def 列出当前写入的变量。")
+        _render_liveness_tables(live)
 
+
+def _render_liveness_tables(live: LivenessView) -> None:
+    """展示各基本块的活性摘要和全部逆向扫描结果。"""
     st.caption("1. 各基本块 use[B]（重定义前先使用）与 def[B]（块内重定义）集合表")
     ud_rows = [
         {
@@ -363,26 +352,29 @@ def _render_liveness_subview(outputs: PipelineResult) -> None:
             live_matrix.append(row_dict)
         st.dataframe(live_matrix, width="stretch", hide_index=True)
 
-    if outputs.optimize:
-        if live.eliminated_instructions:
-            items_html = "".join(
-                f'<span class="dce-item">✂ {html_lib.escape(item)}</span>'
-                for item in live.eliminated_instructions
-            )
-            st.markdown(
-                '<div class="dce-panel">'
-                f'<div class="dce-title">链式死代码消除（DCE）已安全剔除 {len(live.eliminated_instructions)} 条无用赋值'
-                f"（经 {live.dce_rounds} 轮不动点清理，自动保护潜在除零指令）</div>"
-                f"{items_html}</div>",
-                unsafe_allow_html=True,
-            )
-        else:
-            st.success(
-                "死代码检测完毕：当前程序所有无副作用定义均在后续活跃使用（或属于受保护的除法指令），无需剔除。"
-            )
-    else:
-        st.info(
-            "提示：当前处于未优化模式（-O0）；开启左侧「数据流优化 (-O)」即可查看链式死代码消除成果。"
+
+def _render_eliminations(live: LivenessView, optimize: bool) -> None:
+    """按实际发生的删除批次分组，与一次活跃变量分析中的迭代轮次分开。"""
+    if not optimize:
+        st.caption("仅分析原始 TAC。开启数据流优化后可查看死代码消除记录。")
+        return
+    if not live.eliminated_instructions:
+        st.caption("没有可删除的无用赋值。潜在除零指令会保留。")
+        return
+    batches = getattr(live.trace, "elimination_batches", []) or [live.eliminated_instructions]
+    st.markdown(
+        f"**死代码消除**　共删除 {len(live.eliminated_instructions)} 条赋值，分 {len(batches)} 批"
+    )
+    st.caption("各批次按删除时的基本块编号。每次删除都以活跃变量收敛后的集合为准。")
+    for i, batch in enumerate(batches, start=1):
+        items_html = "".join(
+            f'<span class="dce-item">{html_lib.escape(item)}</span>' for item in batch
+        )
+        st.markdown(
+            '<div class="dce-panel">'
+            f'<div class="dce-title">第 {i} 批 · {len(batch)} 条</div>'
+            f"{items_html}</div>",
+            unsafe_allow_html=True,
         )
 
 
@@ -413,12 +405,13 @@ def show_interference_and_regalloc(
         "</div>"
         '<div class="equation-grid">'
         '<div class="equation-box">'
-        '<div class="equation-label">干扰边构造准则（同时活跃不可共享寄存器）</div>'
-        '<div class="equation-expr">∀ u, v ∈ LiveOut[S] (u ≠ v) ⇒ 连冲突边 (u, v)</div>'
+        '<div class="equation-label">哪些变量之间需要连边？</div>'
+        '<div class="equation-expr">同属一条指令的 IN 或同属 OUT 的不同变量互相冲突。'
+        "写入的变量也与 OUT 中的其他变量冲突。</div>"
         "</div>"
         '<div class="equation-box">'
-        '<div class="equation-label">Kempe 着色复用准则（不相邻节点共享同一颜色）</div>'
-        '<div class="equation-expr">(u, v) ∉ E ⇒ Color(u) 可等于 Color(v) = R_k</div>'
+        '<div class="equation-label">哪些变量可以共用寄存器？</div>'
+        '<div class="equation-expr">相邻节点必须异色。弹栈时，选择已着色邻居尚未占用的最小寄存器编号。</div>'
         "</div>"
         "</div>"
         "</div>",

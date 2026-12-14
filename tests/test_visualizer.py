@@ -171,6 +171,68 @@ class TestVisualizer(unittest.TestCase):
         )
         self.assertTrue(any({"迭代轮次", "收敛状态"}.issubset(cols) for cols in all_columns))
 
+    def test_demo_rounds_blocks_and_optimization_switch(self):
+        from streamlit.testing.v1 import AppTest
+
+        path = Path(__file__).resolve().parent.parent / "visualizer" / "app.py"
+        app = AppTest.from_file(str(path), default_timeout=15)
+        app.query_params["demo"] = "1"
+        app.run()
+
+        def rendered():
+            self.assertFalse(app.exception)
+            return "\n".join(e.proto.body for e in app.get("html") if "<style>" not in e.proto.body)
+
+        self.assertIn("03_while_loop_sum", rendered())
+        self.assertIn("初始值</span><b>OUT[BB2]", rendered())
+        self.assertIn("$t0 = i &lt;= n", rendered())
+        app.segmented_control[0].set_value(2).run()
+        self.assertIn("IN 新增 5 项，OUT 新增 4 项", rendered())
+        self.assertIn("d6 → sum", rendered())
+        self.assertIn("{ d4 } 已在上轮 OUT 中", rendered())
+        self.assertIn("第 1 轮 · 从下到上", rendered())
+        app.segmented_control[0].set_value(3).run()
+        self.assertIn("已达到不动点", rendered())
+        app.segmented_control[1].set_value(2).run()
+        self.assertIn("IN 新增 1 项，OUT 新增 3 项", rendered())
+        live_block = next(s for s in app.selectbox if s.label == "后向基本块")
+        live_block.set_value(1).run()
+        self.assertIn("此块不变，其他基本块仍有更新", rendered())
+        self.assertIn("$t0 = i &lt;= 10", rendered())
+        app.sidebar.checkbox[0].set_value(False).run()
+        self.assertIn("原始 TAC · 仅分析", rendered())
+        self.assertEqual(app.segmented_control[0].value, 1)
+        app.text_area[0].set_value("").run()
+        self.assertFalse(app.exception)
+        self.assertFalse(app.segmented_control)
+        self.assertTrue(any("没有三地址码" in item.value for item in app.info))
+        app.text_area[0].set_value("int n = @;").run()
+        self.assertFalse(app.exception)
+        self.assertTrue(self.terminal_panels(app))
+
+    def test_demo_uses_stage_specific_edges_and_real_deletion_batches(self):
+        app = self.open_app()
+        app.sidebar.toggle[0].set_value(True).run()
+        cases = app.sidebar.selectbox[0]
+        cases.set_value(next(label for label in cases.options if label.startswith("02_"))).run()
+        self.assertFalse(app.exception)
+        graphs = [
+            chart.proto.spec
+            for chart in app.get("graphviz_chart")
+            if "digraph Flow" in chart.proto.spec
+        ]
+        self.assertEqual(len(graphs), 2)
+        self.assertIn("B0 -> B1", graphs[0])
+        self.assertIn("B0 -> B2", graphs[1])
+        self.assertNotIn("B0 -> B1", graphs[1])
+        cases = app.sidebar.selectbox[0]
+        cases.set_value(next(label for label in cases.options if label.startswith("05_"))).run()
+        self.assertFalse(app.exception)
+        self.assertIn("共删除 7 条赋值，分 1 批", "\n".join(self.markdown_bodies(app)))
+        app.text_area[0].set_value("int t = 1 / 0; print(1);").run()
+        self.assertFalse(app.exception)
+        self.assertTrue(any("保留除零检查" in e.proto.body for e in app.get("html")))
+
     def test_interference_graph_and_unoptimized_mode_graceful_degradation(self):
         app = self.open_app()
         label = next(option for option in app.sidebar.selectbox[0].options if "03_" in option)

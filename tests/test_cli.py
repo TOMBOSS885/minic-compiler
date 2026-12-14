@@ -1,5 +1,6 @@
 """从真实命令行验证入口、退出码与导出文件，避免仅测试内部接口。"""
 
+import os
 import subprocess
 import sys
 import tempfile
@@ -11,12 +12,15 @@ ROOT = Path(__file__).resolve().parent.parent
 
 class TestCLI(unittest.TestCase):
     def run_cli(self, *arguments):
+        # 中文 Windows 控制台默认 GBK 输出；强制子进程使用 UTF-8，与下方解码方式一致
+        env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
         return subprocess.run(
             [sys.executable, str(ROOT / "minic_compiler.py"), *map(str, arguments)],
             cwd=ROOT,
             capture_output=True,
             text=True,
             encoding="utf-8",
+            env=env,
         )
 
     def test_export_creates_complete_artifacts(self):

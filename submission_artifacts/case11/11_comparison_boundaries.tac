@@ -1,16 +1,24 @@
 low = 0
 high = 3
-$t0 = low <= high
-$t1 = high >= 3
-$t2 = $t0 && $t1
-in_range = $t2
+$t1 = low <= high
+$t0 = $t1
+Cjmp ($t0, L0, L1)
+Label L0
+$t2 = high >= 3
+$t0 = $t2
+Label L1
+in_range = $t0
 $t3 = low != high
 different = $t3
-$t4 = in_range && different
-Cjmp ($t4, L0, L2)
-Label L0
-print high
-Jmp L1
+$t4 = in_range
+Cjmp ($t4, L2, L3)
 Label L2
+$t4 = different
+Label L3
+Cjmp ($t4, L4, L6)
+Label L4
+print high
+Jmp L5
+Label L6
 print low
-Label L1
+Label L5

@@ -43,6 +43,10 @@
     "11_comparison_boundaries.mc": {
       "description": "关系运算边界",
       "stdout": "3"
+    },
+    "12_short_circuit.mc": {
+      "description": "逻辑运算短路求值",
+      "stdout": "0\n1\n3"
     }
   },
   "error": {

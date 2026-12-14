@@ -9,6 +9,7 @@ from src.optimizer.trace import (
     BlockUseDef,
     DataflowIteration,
     LivenessTrace,
+    capture_blocks,
 )
 
 
@@ -98,6 +99,7 @@ class LiveVariableAnalyzer:
             for bb in self.cfg.blocks
         ]
         self.last_trace = LivenessTrace(
+            blocks=capture_blocks(self.cfg),
             block_use_def=block_use_def,
             po_order=po_order,
             iterations=iterations_log,
@@ -154,5 +156,6 @@ class LiveVariableAnalyzer:
         self.last_eliminated = eliminated
         if self.last_trace is not None:
             self.last_trace.eliminated_instructions = list(eliminated)
+            self.last_trace.elimination_batches = [list(eliminated)] if eliminated else []
             self.last_trace.dce_rounds = 1
         return TACProgram(optimized_instructions)

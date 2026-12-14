@@ -1,4 +1,7 @@
-"""中间代码生成器：独立遍历 AST，生成表达式临时量、赋值、Label、Cjmp、Jmp 和 print 指令。"""
+"""中间代码生成器：独立遍历 AST，生成表达式临时量、赋值、Label、Cjmp、Jmp 和 print 指令。
+
+逻辑运算 && 与 || 按短路求值翻译为条件跳转，其余二元运算翻译为 x = y op z。
+"""
 
 from typing import List
 
@@ -18,7 +21,7 @@ from src.common.ast_nodes import (
     VarExpr,
     WhileStmt,
 )
-from src.common.tac import TACInstruction, TACOp, TACProgram
+from src.common.tac import Operand, TACInstruction, TACOp, TACProgram
 
 
 class IRGenerator(ASTVisitor):
@@ -70,7 +73,10 @@ class IRGenerator(ASTVisitor):
 
     def _emit_assignment(self, target: str, expression: Expr) -> None:
         """声明初始化与普通赋值使用相同的指令选择规则。"""
-        operand = expression.accept(self)
+        self._emit_move(target, expression.accept(self))
+
+    def _emit_move(self, target: str, operand: Operand) -> None:
+        """按右值是立即数还是变量，生成常量赋值或数据移动指令。"""
         op = TACOp.ASSIGN_CONST if isinstance(operand, int) else TACOp.ASSIGN_VAR
         self.emit(TACInstruction(op, result=target, arg1=operand))
 
@@ -129,6 +135,8 @@ class IRGenerator(ASTVisitor):
         self.emit(TACInstruction(op=TACOp.PRINT, arg1=expr_res))
 
     def visit_binary(self, node: BinaryExpr) -> str:
+        if node.op in ("&&", "||"):
+            return self._emit_short_circuit(node)
         left_res = node.left.accept(self)
         right_res = node.right.accept(self)
         temp = self.new_temp()
@@ -138,6 +146,36 @@ class IRGenerator(ASTVisitor):
             )
         )
         return temp
+
+    def _emit_short_circuit(self, node: BinaryExpr) -> str:
+        """按 C 语义短路翻译 && 与 ||：左操作数已能决定结果时不再计算右操作数。
+
+        a && b 翻译为：
+            t = a
+            Cjmp (t, L_rhs, L_end)    // a 为假时结果已确定为假
+            Label L_rhs
+            t = b
+            Label L_end
+        a || b 仅交换 Cjmp 的两个目标：a 为真时直接跳到 L_end。
+        这样 (x != 0) && (10 / x > 1) 在 x 为 0 时不会执行除法。
+        """
+        result = self.new_temp()
+        self._emit_move(result, node.left.accept(self))
+        label_rhs = self.new_label()
+        label_end = self.new_label()
+        if node.op == "&&":
+            true_target, false_target = label_rhs, label_end
+        else:
+            true_target, false_target = label_end, label_rhs
+        self.emit(
+            TACInstruction(
+                op=TACOp.CJMP, result=result, label_true=true_target, label_false=false_target
+            )
+        )
+        self.emit(TACInstruction(op=TACOp.LABEL, arg1=label_rhs))
+        self._emit_move(result, node.right.accept(self))
+        self.emit(TACInstruction(op=TACOp.LABEL, arg1=label_end))
+        return result
 
     def visit_unary(self, node: UnaryExpr) -> str:
         operand_res = node.operand.accept(self)

@@ -505,3 +505,199 @@ header[data-testid="stHeader"] {
         grid-template-columns: 1fr;
     }
 }
+
+/* 数据流推演。使用与分析图相同的深蓝、青绿和琥珀色标识正在读取的版本。 */
+.df-title, .df-heading, .df-order, .df-local {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .4rem 1rem;
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
+}
+
+.df-title h1 {
+    font: 700 1.55rem/1.3 "Microsoft YaHei UI", var(--mc-sans);
+    padding: 0;
+    letter-spacing: .03em;
+}
+
+.df-title span, .df-heading span {
+    font: .85rem/1.5 var(--mc-mono);
+    opacity: .8;
+}
+
+.df-order {
+    color: var(--mc-ink-secondary);
+    background: var(--mc-surface-subtle);
+    border-radius: 5px;
+    padding: .42rem .8rem;
+    font: .84rem/1.6 var(--mc-mono);
+}
+
+.df-order strong {
+    background: var(--mc-accent);
+    color: white;
+    padding: .15rem .32rem;
+    border-radius: 3px;
+}
+
+.df-board {
+    border: 1px solid var(--mc-border);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--mc-surface);
+    color: var(--mc-ink);
+    font: .93rem/1.55 var(--mc-mono);
+    overflow-wrap: anywhere;
+}
+
+.df-action, .df-note, .df-empty {
+    font: 600 .83rem/1.5 var(--mc-sans);
+    color: var(--mc-ink-secondary);
+    padding: .52rem .9rem .3rem;
+}
+
+.df-source, .df-result {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: .58rem;
+    padding: .25rem .9rem;
+}
+
+.df-tag {
+    padding: .06rem .35rem;
+    border-radius: 4px;
+    font: 600 .76rem/1.55 var(--mc-sans);
+    text-align: center;
+    min-width: 3.65rem;
+}
+
+.df-tag.now, .df-board mark {
+    color: #075e55;
+    background: #d8f5ef;
+}
+
+.df-tag.prior, .df-warning {
+    background: #fff2d8;
+    color: #864509;
+}
+
+.df-warning {
+    display: block;
+    font-family: var(--mc-sans);
+    padding: .12rem .3rem;
+}
+
+.df-local {
+    justify-content: flex-start;
+    padding: .25rem .9rem;
+}
+
+.df-result {
+    grid-template-columns: auto minmax(0, 1fr);
+    background: var(--mc-accent-soft);
+    color: var(--mc-accent);
+    font-weight: 600;
+    margin-top: .3rem;
+    padding-block: .52rem;
+}
+
+.df-board mark {
+    text-decoration: underline;
+    text-underline-offset: .2em;
+    padding: 0 .05em;
+}
+
+.df-note {
+    padding-block: .55rem;
+    font-weight: 500;
+}
+
+.df-labels {
+    padding: 0 .9rem .45rem;
+    font-size: .82rem;
+    color: var(--mc-ink-secondary);
+}
+
+.df-labels span {
+    display: inline-block;
+    overflow-wrap: anywhere;
+    max-width: 100%;
+    cursor: help;
+}
+
+.df-heading {
+    padding-bottom: .45rem;
+}
+
+.df-table {
+    max-height: 26rem;
+    overflow: auto;
+    border: 1px solid var(--mc-border);
+    border-radius: 7px;
+    background: var(--mc-surface);
+    color: var(--mc-ink);
+}
+
+.df-table:focus-visible {
+    outline: 2px solid var(--mc-accent);
+    outline-offset: 2px;
+}
+
+.df-table table {
+    width: 100%;
+    border-spacing: 0;
+    border-collapse: separate;
+    font: .86rem/1.55 var(--mc-mono);
+}
+
+.df-table th, .df-table td {
+    text-align: left;
+    padding: .44rem .65rem;
+    border: none;
+    border-bottom: 1px solid var(--mc-border-light);
+    overflow-wrap: anywhere;
+    min-width: 4rem;
+    vertical-align: top;
+}
+
+.df-table th {
+    position: sticky;
+    top: 0;
+    background: var(--mc-surface-subtle);
+    color: var(--mc-ink-secondary);
+}
+
+.df-table :is(td, th):first-child {
+    min-width: 2.3rem;
+    color: var(--mc-ink-muted);
+}
+
+.df-table :is(td, th):nth-child(2) { min-width: 9rem; }
+.df-table td:nth-last-child(-n+2) { min-width: 9rem; color: var(--mc-accent); }
+.df-table tbody tr:hover { background: var(--mc-accent-soft); }
+.df-table tbody tr:last-child td { border-bottom: none; }
+
+@media (prefers-color-scheme: dark) {
+    .df-order, .df-board, .df-table {
+        --mc-surface: #171f2c;
+        --mc-surface-subtle: #202c3d;
+        --mc-ink: #f1f5f9;
+        --mc-ink-secondary: #cedbea;
+        --mc-ink-muted: #a8becc;
+        --mc-border: #38465b;
+        --mc-border-light: #303c4e;
+        --mc-accent: #a7d7ff;
+        --mc-accent-soft: #1b334c;
+    }
+    .df-order strong { color: #0f172a; }
+    .df-tag.now, .df-board mark { color: #93f3de; background: #16443f; }
+    .df-tag.prior, .df-warning { color: #ffcf85; background: #503819; }
+}
+
+@media (max-width: 600px) {
+    .df-board { font-size: .81rem; }
+    .df-source, .df-result { padding-inline: .55rem; gap: .4rem; }
+}

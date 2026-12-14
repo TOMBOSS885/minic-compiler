@@ -115,6 +115,9 @@ class OptimizationReport:
 class Optimizer:
     """无副作用多阶段优化器：保留上游原始 TAC，逐步执行局部与全局数据流优化。"""
 
+    # 联合迭代的安全上限；每轮只会删除或常量化指令，正常程序几轮内即收敛。
+    _MAX_EXTRA_ROUNDS = 10
+
     def optimize(
         self, tac_prog: TACProgram
     ) -> Tuple[TACProgram, Dict[str, str], OptimizationReport]:
@@ -167,6 +170,8 @@ class Optimizer:
                 break
             dce_rounds += 1
             all_eliminated.extend(next_analyzer.last_eliminated)
+            if liveness_trace is not None:
+                liveness_trace.elimination_batches.append(list(next_analyzer.last_eliminated))
             tac_dce = next_tac_dce
 
         if liveness_trace is not None:
@@ -178,18 +183,45 @@ class Optimizer:
                 name="活跃变量分析与死代码消除",
                 before_count=len(tac_prop.instructions),
                 after_count=len(tac_dce.instructions),
-                detail=f"执行 {dce_rounds} 轮后序活跃分析，安全剔除 {len(all_eliminated)} 条无用赋值",
+                detail=(
+                    f"首次活跃分析经过 {liveness_trace.converged_iterations} 轮扫描收敛，"
+                    f"本阶段共删除 {len(all_eliminated)} 条无用赋值"
+                    if liveness_trace is not None
+                    else f"本阶段共删除 {len(all_eliminated)} 条无用赋值"
+                ),
             )
         )
 
         # 第四阶段：清理死代码消除后暴露出的局部冗余跳转或恒等运算
         tac_final = PeepholeOptimizer.optimize_tac(tac_dce)
+        # 常量分支折叠后删除不可达代码会暴露新的常量与死赋值，
+        # 因此重复“常量传播 → 死代码消除 → 窥孔清理”，直到指令序列不再变化。
+        extra_rounds = 0
+        while extra_rounds < self._MAX_EXTRA_ROUNDS:
+            prop_tac = ReachingDefinitionsAnalyzer(
+                ControlFlowGraph.build(tac_final)
+            ).optimize_constant_propagation()
+            round_analyzer = LiveVariableAnalyzer(ControlFlowGraph.build(prop_tac))
+            next_tac = PeepholeOptimizer.optimize_tac(round_analyzer.eliminate_dead_code())
+            if next_tac.to_string() == tac_final.to_string():
+                break
+            all_eliminated.extend(round_analyzer.last_eliminated)
+            if liveness_trace is not None and round_analyzer.last_eliminated:
+                liveness_trace.elimination_batches.append(list(round_analyzer.last_eliminated))
+            tac_final = next_tac
+            extra_rounds += 1
+        if liveness_trace is not None:
+            liveness_trace.eliminated_instructions = all_eliminated
+
         pass_stats.append(
             PassStat(
                 name="二次局部窥孔清理",
                 before_count=len(tac_dce.instructions),
                 after_count=len(tac_final.instructions),
-                detail="清理死代码消除后残余的紧邻跳转与代数冗余",
+                detail=(
+                    "清理死代码消除后残余的紧邻跳转、无引用标号、不可达指令与代数冗余"
+                    + (f"，并追加 {extra_rounds} 轮联合迭代至不动点" if extra_rounds else "")
+                ),
             )
         )
 

@@ -1,6 +1,6 @@
 === Virtual Machine Execution Result ===
-Cycles Executed: 9
+Cycles Executed: 3
 Halted Normally: True
-Final Registers / Variables: {'R0': 0, 'R1': 3, 'R2': 1}
+Final Registers / Variables: {'R0': 3}
 Standard Output:
 3

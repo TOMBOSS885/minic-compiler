@@ -45,7 +45,7 @@
 # 编译并运行 while 循环累加案例，输出全阶段中间产物
 python minic_compiler.py tests/correct/03_while_loop_sum.mc -O --all
 
-# 运行全部单元测试与 27 个正反例端到端回归测试
+# 运行全部单元测试与 28 个正反例端到端回归测试
 python run_tests.py
 ```
 
@@ -164,6 +164,8 @@ minic-compiler/
 │   ├── semantic/                     # 独立语义分析器（嵌套作用域、类型推导、确定性初始化）
 │   ├── ir/                           # AST → 7 类标准三地址码（TAC）生成器
 │   ├── optimizer/                    # CFG、到达定义、活跃变量、窥孔优化与图着色寄存器分配
+│   │   ├── trace.py                  # 分析时的基本块、语句、迭代结果和删除批次
+│   │   └── replay.py                 # 按轮次还原邻块输入与逐语句集合传递
 │   ├── codegen/                      # TAC → 寄存器式目标汇编代码生成器
 │   ├── vm/                           # 目标汇编虚拟机执行引擎
 │   └── pipeline/                     # PipelineRunner 统一调度器与验收产物导出器
@@ -171,18 +173,19 @@ minic-compiler/
 │   ├── app.py                        # Web 应用启动入口
 │   ├── workbench.py                  # 源码编辑区、案例切换器与多维标签页编排
 │   ├── views.py                      # Token/AST/符号表/TAC/数据流/CFG/汇编/VM 专业视图
+│   ├── dataflow.py                   # 交互选择基本块和轮次，联动控制流图与集合推演
 │   ├── components.py                 # 转义安全的彩色终端、阶段状态徽章与诊断面板
 │   ├── cases.py                      # 动态加载 tests/cases.json 与源码库
 │   └── styles.css                    # 界面主题、布局层级与等宽终端样式
 ├── tests/                            # 单元测试、子进程集成测试与标准案例库
 │   ├── cases.json                    # 正反例中文描述、预期标准输出与预期拦截阶段的唯一清单
-│   ├── correct/*.mc                  # 11 个标准正确测试程序
+│   ├── correct/*.mc                  # 12 个标准正确测试程序
 │   ├── error/*.mc                    # 16 个覆盖词法/语法/语义/运行时的错误测试程序
-│   └── test_*.py                     # 11 个维度的自动化测试模块
+│   └── test_*.py                     # 12 个自动化测试模块
 ├── scripts/                          # 工程化辅助脚本
 │   ├── check_comments.py             # 基于 tokenize 与 AST 的全仓中文注释与文档字符串门禁
 │   └── export_examples.py            # 批量运行正例、核验标准输出并生成全套归档产物
-└── submission_artifacts/             # 11 组正例自动生成的标准验收产物归档（case1 ~ case11）
+└── submission_artifacts/             # 12 组正例自动生成的标准验收产物归档（case1 ~ case12）
 ```
 
 > 根目录保留原始课程任务书（`.docx`）与课堂讲解转录文本（`lecture_transcript.txt`）供课程对照查阅，并通过 `.dockerignore` 自动隔离在容器构建上下文之外。
@@ -256,9 +259,19 @@ else:
 
 ## 交互式可视化工作台
 
+### 课堂演示
+
+启动 Streamlit 后，打开[数据流推演](http://127.0.0.1:8501/?demo=1)可直接载入案例 03。也可以在原工作台侧栏打开「数据流演示模式」，保留当前案例和编辑内容。
+
+1. 在「前向 · 到达定义」选中循环头 `BB1`，依次切换第 1、2、3 轮。观察循环体 `BB2` 提供的集合如何从初始空集变为上一轮的 `OUT`。下划线标出新增元素，悬停在新增编号上可查看对应 TAC。
+2. 在「后向 · 活跃变量与死代码消除」选择 `BB2`，看 `n` 在第 2 轮进入 `IN`。表格按块内逆序列出语句，先读 `OUT`，再计算 `IN`。展开下方表格可核对每一轮的所有基本块。
+3. 切换案例 05 查看实际删除批次与寄存器分配。关闭优化时，用原始 TAC 做只读分析。关闭演示模式后，可在「4. CFG与数据流」继续推演。
+
+### 完整工作台
+
 执行 `make ui`（或 `python -m streamlit run visualizer/app.py`）即可打开全流程交互工作台：
 
-- **实时编辑与案例一键切换**：内置全部 11 个正例与 16 个反例模板，支持在线修改 MiniC 源码、一键开关 `-O` 数据流优化。
+- **实时编辑与案例一键切换**：内置全部 12 个正例与 16 个反例模板，支持在线修改 MiniC 源码、一键开关 `-O` 数据流优化。
 - **全生命周期透视视图**：覆盖词法 Token 表、可缩放 Graphviz AST 图形树（含文本树与 JSON 结构）、作用域符号表、优化前后三地址码并排对比、数据流不动点迭代表格（到达定义 `gen/kill` + `IN/OUT`、活跃变量 `use/def` + `IN/OUT`）、CFG 控制流图与寄存器配色干扰图、目标汇编指令及虚拟机终端状态面板。
 - **渐进式故障保留**：当代码存在语法错误时仍可查看已生成的词法 Token 流；存在语义或运行时除零错误时仍可完整审阅 AST、符号表或已生成的目标汇编。
 
@@ -268,7 +281,7 @@ else:
 
 测试套件由 `tests/cases.json` 统一驱动，`test_examples.py` 自动对全部正例分别在 **关闭优化** 与 **开启 `-O` 优化** 两种模式下交叉核验执行输出一致性，并严格校验全部反例的报错拦截阶段：
 
-### 正例测试集（`tests/correct/`，共 11 组）
+### 正例测试集（`tests/correct/`，共 12 组）
 
 | 案例文件 | 核心考察特性 | 预期输出 (`stdout`) |
 | :--- | :--- | :--- |
@@ -283,6 +296,7 @@ else:
 | `09_division_edges.mc` | 负数整数除法向零截断语义一致性校验 | `-3` / `-3` / `-2` |
 | `10_constant_chain.mc` | 跨语句多级链式常量传播与折叠 | `12` / `1` |
 | `11_comparison_boundaries.mc` | 六类关系运算符相等与临界值判定 | `3` |
+| `12_short_circuit.mc` | `&&` / `\|\|` 短路求值：左操作数已定结果时跳过右侧除法 | `0` / `1` / `3` |
 
 ### 反例诊断测试集（`tests/error/`，共 16 组）
 
@@ -297,7 +311,7 @@ else:
 
 ## 标准验收产物导出
 
-通过 `make artifacts`（或 `python scripts/export_examples.py`）可一键校验全部正例并生成 `submission_artifacts/case1 ~ case11` 全套验收归档，每组案例包含 10 个标准文件：
+通过 `make artifacts`（或 `python scripts/export_examples.py`）可一键校验全部正例并生成 `submission_artifacts/case1 ~ case12` 全套验收归档，每组案例包含 10 个标准文件：
 
 | 文件后缀 | 产物说明 |
 | :--- | :--- |

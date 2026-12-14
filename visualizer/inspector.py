@@ -1,4 +1,4 @@
-"""只读编译指标提取、数据流迭代回退计算与内存级验收产物打包器。"""
+"""只读编译指标提取、数据流追踪适配与内存级验收产物打包器。"""
 
 from __future__ import annotations
 
@@ -11,12 +11,12 @@ from typing import Any
 from src.codegen.code_generator import CodeGenerator
 from src.codegen.target_instr import TargetProgram
 from src.common.ast_nodes import ASTNode
-from src.common.tac import TACOp, TACProgram
 from src.optimizer.cfg import ControlFlowGraph
 from src.optimizer.live_variable import LiveVariableAnalyzer
-from src.optimizer.peephole import PeepholeOptimizer
+from src.optimizer.pass_manager import Optimizer
 from src.optimizer.reaching_def import ReachingDefinitionsAnalyzer
 from src.optimizer.reg_allocator import GraphColoringAllocator, InterferenceGraph
+from src.optimizer.trace import DataflowIteration, LivenessTrace, ReachingDefTrace
 from src.parser.ast_printer import ASTPrinter
 from src.pipeline.models import PipelineResult
 from src.vm.virtual_machine import VirtualMachine
@@ -123,6 +123,7 @@ class ReachingDefView:
     iterations: list[IterationSnapshotRow] = field(default_factory=list)
     converged_iterations: int = 0
     block_ids: list[int] = field(default_factory=list)
+    trace: ReachingDefTrace | None = None
 
 
 @dataclass
@@ -135,6 +136,7 @@ class LivenessView:
     converged_iterations: int = 0
     eliminated_instructions: list[str] = field(default_factory=list)
     dce_rounds: int = 0
+    trace: LivenessTrace | None = None
     block_ids: list[int] = field(default_factory=list)
 
 
@@ -260,371 +262,98 @@ def extract_raw_target_program(outputs: PipelineResult) -> TargetProgram | None:
     return None
 
 
+def _iteration_rows(iterations: list[DataflowIteration]) -> list[IterationSnapshotRow]:
+    """直接使用核心分析器已排序的轮末结果，不在 UI 重新求不动点。"""
+    return [
+        IterationSnapshotRow(
+            it.iteration,
+            it.changed,
+            {b.block_id: list(b.in_set) for b in it.blocks},
+            {b.block_id: list(b.out_set) for b in it.blocks},
+        )
+        for it in iterations
+    ]
+
+
+def _neighbors(ids: tuple[int, ...] | None, empty: str) -> str:
+    """旧版追踪没有边信息时明确标为未知，避免误用其他阶段的控制流图。"""
+    if ids is None:
+        return "未记录"
+    return ", ".join(f"BB{bid}" for bid in ids) or empty
+
+
 def extract_reaching_def_view(outputs: PipelineResult) -> ReachingDefView | None:
-    """提取前向到达定义分析追踪数据；优先读取报告字段，缺失时只读重演。"""
+    """读取首轮常量传播前的分析图。未优化时在原始 CFG 上只运行分析。"""
     if outputs.tac_raw is None:
         return None
-
-    opt_report: Any = outputs.opt_report
-    trace: Any = getattr(opt_report, "reaching_trace", None) if opt_report is not None else None
-    if trace is not None:
-        return _adapt_reaching_trace(trace, outputs)
-
-    # 在副本上构建前向分析所需的控制流图，绝不污染原始中间代码
-    working_tac = copy.deepcopy(outputs.tac_raw)
-    if outputs.optimize:
-        working_tac = PeepholeOptimizer.optimize_tac(working_tac)
-    cfg = ControlFlowGraph.build(working_tac)
-    return _compute_reaching_fallback(cfg)
-
-
-def _adapt_reaching_trace(trace: Any, outputs: PipelineResult) -> ReachingDefView:
-    """适配核心优化器暴露的到达定义追踪对象。"""
-    view = ReachingDefView()
-    raw_cfg = extract_raw_cfg(outputs)
-    pred_map: dict[int, set[int]] = {}
-    if raw_cfg is not None:
-        pred_map = {bb.block_id: set(bb.predecessors) for bb in raw_cfg.blocks}
-
-    for item in getattr(trace, "definitions", []):
-        def_id = int(getattr(item, "def_id", 0))
-        label = str(getattr(item, "label", f"d{def_id}"))
-        view.definitions.append(
-            DefinitionRow(
-                label=label,
-                variable=str(getattr(item, "variable", "")),
-                block_id=int(getattr(item, "block_id", 0)),
-                instr_text=str(getattr(item, "instr_text", getattr(item, "instr", ""))),
-                constant_val=getattr(item, "constant_val", None),
-            )
-        )
-
-    for gk in getattr(trace, "block_gen_kill", []):
-        bid = int(getattr(gk, "block_id", 0))
-        preds = sorted(pred_map.get(bid, set()))
-        pred_str = ", ".join(f"BB{p}" for p in preds) if preds else "入口 (无前驱)"
-        view.gen_kill_rows.append(
+    trace = outputs.opt_report.reaching_trace if outputs.opt_report else None
+    if trace is None:
+        if outputs.optimize:
+            trace = Optimizer().optimize(outputs.tac_raw)[2].reaching_trace
+        else:
+            cfg = extract_raw_cfg(outputs)
+            assert cfg is not None
+            analyzer = ReachingDefinitionsAnalyzer(cfg)
+            analyzer.run_fixed_point_analysis()
+            trace = analyzer.last_trace
+    assert trace is not None
+    preds = {b.block_id: b.predecessors for b in getattr(trace, "blocks", [])}
+    return ReachingDefView(
+        trace=trace,
+        definitions=[
+            DefinitionRow(d.label, d.variable, d.block_id, d.instr_text, d.constant_val)
+            for d in trace.definitions
+        ],
+        gen_kill_rows=[
             BlockSetRow(
-                block_id=bid,
-                neighbors=pred_str,
-                first_set=sorted(list(getattr(gk, "gen", [])), key=_def_sort_key),
-                second_set=sorted(list(getattr(gk, "kill", [])), key=_def_sort_key),
+                row.block_id,
+                _neighbors(preds.get(row.block_id), "无前驱"),
+                list(row.gen),
+                list(row.kill),
             )
-        )
-        view.block_ids.append(bid)
-
-    view.rpo_order = [int(x) for x in getattr(trace, "rpo_order", view.block_ids)]
-    for it in getattr(trace, "iterations", []):
-        b_in: dict[int, list[str]] = {}
-        b_out: dict[int, list[str]] = {}
-        for blk in getattr(it, "blocks", []):
-            bid = int(getattr(blk, "block_id", 0))
-            b_in[bid] = sorted(list(getattr(blk, "in_set", [])), key=_def_sort_key)
-            b_out[bid] = sorted(list(getattr(blk, "out_set", [])), key=_def_sort_key)
-            if bid not in view.block_ids:
-                view.block_ids.append(bid)
-        view.iterations.append(
-            IterationSnapshotRow(
-                iteration=int(getattr(it, "iteration", len(view.iterations) + 1)),
-                changed=bool(getattr(it, "changed", False)),
-                block_in=b_in,
-                block_out=b_out,
-            )
-        )
-    view.converged_iterations = int(getattr(trace, "converged_iterations", len(view.iterations)))
-    view.block_ids.sort()
-    return view
-
-
-def _compute_reaching_fallback(cfg: ControlFlowGraph) -> ReachingDefView:
-    """使用显式位置索引映射纯函数式计算到达定义全过程（不修改任何指令对象）。"""
-    view = ReachingDefView()
-    loc_to_def: dict[tuple[int, int], int] = {}
-    var_to_defs: dict[str, set[int]] = {}
-    def_to_var: dict[int, str] = {}
-
-    next_id = 1
-    for bb in cfg.blocks:
-        view.block_ids.append(bb.block_id)
-        for idx, instr in enumerate(bb.instructions):
-            defined = instr.get_def()
-            if defined:
-                cval = (
-                    instr.arg1
-                    if instr.op == TACOp.ASSIGN_CONST and isinstance(instr.arg1, int)
-                    else None
-                )
-                label = f"d{next_id}"
-                loc_to_def[(bb.block_id, idx)] = next_id
-                def_to_var[next_id] = defined
-                var_to_defs.setdefault(defined, set()).add(next_id)
-                view.definitions.append(
-                    DefinitionRow(
-                        label=label,
-                        variable=defined,
-                        block_id=bb.block_id,
-                        instr_text=str(instr),
-                        constant_val=cval,
-                    )
-                )
-                next_id += 1
-
-    gen_bb: dict[int, set[int]] = {}
-    kill_bb: dict[int, set[int]] = {}
-    for bb in cfg.blocks:
-        gen: set[int] = set()
-        kill: set[int] = set()
-        for idx, _instr in enumerate(bb.instructions):
-            did = loc_to_def.get((bb.block_id, idx))
-            if did is not None:
-                var = def_to_var[did]
-                other_defs = var_to_defs.get(var, set()) - {did}
-                kill.update(other_defs)
-                gen = (gen - other_defs) | {did}
-        gen_bb[bb.block_id] = gen
-        kill_bb[bb.block_id] = kill
-        preds = sorted(bb.predecessors)
-        pred_str = ", ".join(f"BB{p}" for p in preds) if preds else "入口 (无前驱)"
-        view.gen_kill_rows.append(
-            BlockSetRow(
-                block_id=bb.block_id,
-                neighbors=pred_str,
-                first_set=[f"d{d}" for d in sorted(gen)],
-                second_set=[f"d{d}" for d in sorted(kill)],
-            )
-        )
-
-    rpo_blocks = cfg.get_rpo()
-    view.rpo_order = [bb.block_id for bb in rpo_blocks]
-    in_bb: dict[int, set[int]] = {bb.block_id: set() for bb in cfg.blocks}
-    out_bb: dict[int, set[int]] = {bb.block_id: set() for bb in cfg.blocks}
-
-    changed = True
-    iteration = 0
-    while changed and cfg.blocks:
-        changed = False
-        iteration += 1
-        for bb in rpo_blocks:
-            bid = bb.block_id
-            new_in: set[int] = set()
-            for pid in bb.predecessors:
-                new_in.update(out_bb[pid])
-            if new_in != in_bb[bid]:
-                in_bb[bid] = new_in
-            new_out = gen_bb[bid] | (new_in - kill_bb[bid])
-            if new_out != out_bb[bid]:
-                out_bb[bid] = new_out
-                changed = True
-
-        view.iterations.append(
-            IterationSnapshotRow(
-                iteration=iteration,
-                changed=changed,
-                block_in={
-                    b.block_id: [f"d{d}" for d in sorted(in_bb[b.block_id])] for b in cfg.blocks
-                },
-                block_out={
-                    b.block_id: [f"d{d}" for d in sorted(out_bb[b.block_id])] for b in cfg.blocks
-                },
-            )
-        )
-
-    view.converged_iterations = len(view.iterations)
-    return view
+            for row in trace.block_gen_kill
+        ],
+        block_ids=[b.block_id for b in trace.block_gen_kill],
+        rpo_order=list(trace.rpo_order),
+        iterations=_iteration_rows(trace.iterations),
+        converged_iterations=trace.converged_iterations,
+    )
 
 
 def extract_liveness_view(outputs: PipelineResult) -> LivenessView | None:
-    """提取后向活跃变量分析与死代码消除追踪数据；缺失时只读重演。"""
+    """使用首次 DCE 时的分析图和所有删除记录，避免误用最终 CFG 的后继关系。"""
     if outputs.tac_raw is None:
         return None
-
-    opt_report: Any = outputs.opt_report
-    trace: Any = getattr(opt_report, "liveness_trace", None) if opt_report is not None else None
-    if trace is not None:
-        return _adapt_liveness_trace(trace, outputs)
-
-    working_tac = copy.deepcopy(outputs.tac_raw)
-    if outputs.optimize:
-        tac_peep = PeepholeOptimizer.optimize_tac(working_tac)
-        cfg1 = ControlFlowGraph.build(tac_peep)
-        working_tac = ReachingDefinitionsAnalyzer(cfg1).optimize_constant_propagation()
-    cfg_live = ControlFlowGraph.build(working_tac)
-    return _compute_liveness_fallback(cfg_live, working_tac, outputs.optimize)
-
-
-def _adapt_liveness_trace(trace: Any, outputs: PipelineResult) -> LivenessView:
-    """适配核心优化器暴露的活跃变量分析追踪对象。"""
-    view = LivenessView()
-    succ_map: dict[int, set[int]] = {}
-    if outputs.cfg is not None:
-        succ_map = {bb.block_id: set(bb.successors) for bb in outputs.cfg.blocks}
-
-    for ud in getattr(trace, "block_use_def", []):
-        bid = int(getattr(ud, "block_id", 0))
-        succs = sorted(succ_map.get(bid, set()))
-        succ_str = ", ".join(f"BB{s}" for s in succs) if succs else "出口 (无后继)"
-        uses = getattr(ud, "uses", getattr(ud, "use", []))
-        defs = getattr(ud, "defs", getattr(ud, "def_set", []))
-        view.use_def_rows.append(
+    trace = outputs.opt_report.liveness_trace if outputs.opt_report else None
+    if trace is None:
+        if outputs.optimize:
+            trace = Optimizer().optimize(outputs.tac_raw)[2].liveness_trace
+        else:
+            cfg = extract_raw_cfg(outputs)
+            assert cfg is not None
+            analyzer = LiveVariableAnalyzer(cfg)
+            analyzer.run_fixed_point_analysis()
+            trace = analyzer.last_trace
+    assert trace is not None
+    successors = {b.block_id: b.successors for b in getattr(trace, "blocks", [])}
+    return LivenessView(
+        trace=trace,
+        use_def_rows=[
             BlockSetRow(
-                block_id=bid,
-                neighbors=succ_str,
-                first_set=sorted(list(uses)),
-                second_set=sorted(list(defs)),
+                row.block_id,
+                _neighbors(successors.get(row.block_id), "无后继"),
+                list(row.uses),
+                list(row.defs),
             )
-        )
-        view.block_ids.append(bid)
-
-    view.po_order = [int(x) for x in getattr(trace, "po_order", view.block_ids)]
-    for it in getattr(trace, "iterations", []):
-        b_in: dict[int, list[str]] = {}
-        b_out: dict[int, list[str]] = {}
-        for blk in getattr(it, "blocks", []):
-            bid = int(getattr(blk, "block_id", 0))
-            b_in[bid] = sorted(list(getattr(blk, "in_set", [])))
-            b_out[bid] = sorted(list(getattr(blk, "out_set", [])))
-            if bid not in view.block_ids:
-                view.block_ids.append(bid)
-        view.iterations.append(
-            IterationSnapshotRow(
-                iteration=int(getattr(it, "iteration", len(view.iterations) + 1)),
-                changed=bool(getattr(it, "changed", False)),
-                block_in=b_in,
-                block_out=b_out,
-            )
-        )
-    view.converged_iterations = int(getattr(trace, "converged_iterations", len(view.iterations)))
-    view.eliminated_instructions = [
-        str(item) for item in getattr(trace, "eliminated_instructions", [])
-    ]
-    view.dce_rounds = int(getattr(trace, "dce_rounds", 0))
-    view.block_ids.sort()
-    return view
-
-
-def _compute_liveness_fallback(
-    cfg: ControlFlowGraph, tac_before_dce: TACProgram, run_dce: bool
-) -> LivenessView:
-    """只读计算基本块 use/def、后向 PO 不动点迭代及链式死代码消除明细。"""
-    view = LivenessView()
-    use_bb: dict[int, set[str]] = {}
-    def_bb: dict[int, set[str]] = {}
-
-    for bb in cfg.blocks:
-        view.block_ids.append(bb.block_id)
-        bb_use: set[str] = set()
-        bb_def: set[str] = set()
-        for instr in bb.instructions:
-            for u in instr.get_uses():
-                if u not in bb_def:
-                    bb_use.add(u)
-            defined = instr.get_def()
-            if defined and defined not in bb_use:
-                bb_def.add(defined)
-        use_bb[bb.block_id] = bb_use
-        def_bb[bb.block_id] = bb_def
-        succs = sorted(bb.successors)
-        succ_str = ", ".join(f"BB{s}" for s in succs) if succs else "出口 (无后继)"
-        view.use_def_rows.append(
-            BlockSetRow(
-                block_id=bb.block_id,
-                neighbors=succ_str,
-                first_set=sorted(bb_use),
-                second_set=sorted(bb_def),
-            )
-        )
-
-    po_blocks = cfg.get_post_order()
-    view.po_order = [bb.block_id for bb in po_blocks]
-    in_bb: dict[int, set[str]] = {bb.block_id: set() for bb in cfg.blocks}
-    out_bb: dict[int, set[str]] = {bb.block_id: set() for bb in cfg.blocks}
-
-    changed = True
-    iteration = 0
-    while changed and cfg.blocks:
-        changed = False
-        iteration += 1
-        for bb in po_blocks:
-            bid = bb.block_id
-            new_out: set[str] = set()
-            for sid in bb.successors:
-                new_out.update(in_bb[sid])
-            if new_out != out_bb[bid]:
-                out_bb[bid] = new_out
-                changed = True
-            new_in = use_bb[bid] | (new_out - def_bb[bid])
-            if new_in != in_bb[bid]:
-                in_bb[bid] = new_in
-                changed = True
-
-        view.iterations.append(
-            IterationSnapshotRow(
-                iteration=iteration,
-                changed=changed,
-                block_in={b.block_id: sorted(in_bb[b.block_id]) for b in cfg.blocks},
-                block_out={b.block_id: sorted(out_bb[b.block_id]) for b in cfg.blocks},
-            )
-        )
-
-    view.converged_iterations = len(view.iterations)
-
-    if run_dce:
-        current_tac = copy.deepcopy(tac_before_dce)
-        rounds = 0
-        eliminated: list[str] = []
-        while True:
-            rounds += 1
-            round_cfg = ControlFlowGraph.build(current_tac)
-            analyzer = LiveVariableAnalyzer(round_cfg)
-            stmt_liveness = analyzer.compute_statement_liveness()
-            instr_to_block: dict[int, int] = {}
-            for bb in round_cfg.blocks:
-                for ins in bb.instructions:
-                    instr_to_block[id(ins)] = bb.block_id
-
-            kept = []
-            removed_this_round = 0
-            for instr, _in_v, out_v in stmt_liveness:
-                defined = instr.get_def()
-                if (
-                    defined
-                    and defined not in out_v
-                    and not instr.may_trap()
-                    and instr.op
-                    in (TACOp.ASSIGN_CONST, TACOp.ASSIGN_VAR, TACOp.BINARY, TACOp.UNARY)
-                ):
-                    bid = instr_to_block.get(id(instr), 0)
-                    eliminated.append(f"第 {rounds} 轮 · BB{bid}: {instr}")
-                    removed_this_round += 1
-                else:
-                    kept.append(instr)
-            current_tac = TACProgram(kept)
-            if removed_this_round == 0:
-                break
-        view.dce_rounds = rounds
-        view.eliminated_instructions = eliminated
-
-    return view
-
-
-def _compute_kempe_simplify_stack(graph: InterferenceGraph) -> list[str]:
-    """只读重演 Kempe 启发式化简压栈顺序，供寄存器分配教学展示。"""
-    nodes = set(graph.nodes)
-    adj = {n: set(graph.adj.get(n, set())) for n in nodes}
-    k = max(len(nodes), 1)
-    remaining = set(nodes)
-    stack: list[str] = []
-    while remaining:
-        candidate = None
-        for node in sorted(remaining):
-            if len(adj[node] & remaining) < k:
-                candidate = node
-                break
-        if candidate is None:
-            candidate = min(remaining, key=lambda n: (len(adj[n] & remaining), n))
-        remaining.remove(candidate)
-        stack.append(candidate)
-    return stack
+            for row in trace.block_use_def
+        ],
+        block_ids=[b.block_id for b in trace.block_use_def],
+        po_order=list(trace.po_order),
+        iterations=_iteration_rows(trace.iterations),
+        converged_iterations=trace.converged_iterations,
+        eliminated_instructions=list(trace.eliminated_instructions),
+        dce_rounds=trace.dce_rounds,
+    )
 
 
 def extract_reg_alloc_view(outputs: PipelineResult) -> RegAllocView | None:
@@ -634,38 +363,26 @@ def extract_reg_alloc_view(outputs: PipelineResult) -> RegAllocView | None:
 
     view = RegAllocView()
     opt_report: Any = outputs.opt_report
-    graph = InterferenceGraph.build_from_cfg(outputs.cfg)
-
-    reg_trace: Any = (
-        getattr(opt_report, "reg_alloc_trace", None) if opt_report is not None else None
-    )
-    if reg_trace is not None:
-        view.nodes = sorted(list(getattr(reg_trace, "nodes", [])))
-        raw_edges = getattr(reg_trace, "edges", [])
-        view.edges = sorted(
-            [(str(u), str(v)) if str(u) <= str(v) else (str(v), str(u)) for u, v in raw_edges]
-        )
-        view.simplify_stack = [str(n) for n in getattr(reg_trace, "simplify_stack", [])]
-        view.reg_map = dict(getattr(reg_trace, "reg_map", outputs.reg_map or {}))
+    reg_trace = opt_report.reg_alloc_trace if opt_report else None
+    if reg_trace is None:
+        graph = InterferenceGraph.build_from_cfg(outputs.cfg)
+        _, reg_trace = GraphColoringAllocator(graph).allocate_with_trace()
+        view.is_preview_allocation = outputs.reg_map is None
+        view.reg_map = dict(reg_trace.reg_map if outputs.reg_map is None else outputs.reg_map)
+        view.interference_dot = graph.to_dot(view.reg_map)
     else:
-        view.nodes = sorted(graph.nodes)
-        seen_edges: set[tuple[str, str]] = set()
-        for u in sorted(graph.nodes):
-            for v in sorted(graph.adj.get(u, set())):
-                edge = (u, v) if u <= v else (v, u)
-                seen_edges.add(edge)
-        view.edges = sorted(seen_edges)
-        view.simplify_stack = _compute_kempe_simplify_stack(graph)
-        if outputs.reg_map is not None:
-            view.reg_map = dict(outputs.reg_map)
-        else:
-            view.reg_map = GraphColoringAllocator(graph).allocate()
-            view.is_preview_allocation = True
-
-    reported_dot = (
-        str(getattr(opt_report, "interference_dot", "")) if opt_report is not None else ""
-    )
-    view.interference_dot = reported_dot if reported_dot.strip() else graph.to_dot(view.reg_map)
+        view.reg_map = dict(reg_trace.reg_map)
+        view.interference_dot = opt_report.interference_dot
+    view.nodes = list(reg_trace.nodes)
+    view.edges = list(reg_trace.edges)
+    view.simplify_stack = list(reg_trace.simplify_stack)
+    if not view.interference_dot:
+        graph = InterferenceGraph()
+        for node in view.nodes:
+            graph.add_node(node)
+        for u, v in view.edges:
+            graph.add_edge(u, v)
+        view.interference_dot = graph.to_dot(view.reg_map)
     view.pass_rows = _extract_pass_contributions(outputs, len(view.nodes), view.reg_map)
     return view
 
@@ -675,9 +392,13 @@ def _extract_pass_contributions(
 ) -> list[PassContributionRow]:
     """提取或只读计算优化流水线各个 Pass 的指令消减贡献。"""
     opt_report: Any = outputs.opt_report
-    reported_stats: Any = (
-        getattr(opt_report, "pass_stats", None) if opt_report is not None else None
-    )
+    if (
+        not getattr(opt_report, "pass_stats", None)
+        and outputs.optimize
+        and outputs.tac_raw is not None
+    ):
+        _, _, opt_report = Optimizer().optimize(outputs.tac_raw)
+    reported_stats = getattr(opt_report, "pass_stats", None)
     if reported_stats:
         rows: list[PassContributionRow] = []
         for stat in reported_stats:
@@ -705,81 +426,7 @@ def _extract_pass_contributions(
             )
         return rows
 
-    if outputs.tac_raw is None or not outputs.optimize:
-        return []
-
-    raw_tac = copy.deepcopy(outputs.tac_raw)
-    c0 = len(raw_tac.instructions)
-    tac1 = PeepholeOptimizer.optimize_tac(raw_tac)
-    c1 = len(tac1.instructions)
-    tac2 = ReachingDefinitionsAnalyzer(ControlFlowGraph.build(tac1)).optimize_constant_propagation()
-    c2 = len(tac2.instructions)
-    tac3 = LiveVariableAnalyzer(ControlFlowGraph.build(tac2)).eliminate_dead_code()
-    while True:
-        nxt = LiveVariableAnalyzer(ControlFlowGraph.build(tac3)).eliminate_dead_code()
-        if len(nxt.instructions) >= len(tac3.instructions):
-            break
-        tac3 = nxt
-    c3 = len(tac3.instructions)
-    tac4 = PeepholeOptimizer.optimize_tac(tac3)
-    c4 = len(tac4.instructions)
-    num_regs = len(set(reg_map.values())) if reg_map else 0
-
-    def fmt_delta(before: int, after: int, unit: str = "条") -> str:
-        diff = after - before
-        return f"{diff:+d} {unit}" if diff != 0 else "结构改写 / 无增减"
-
-    rows = [
-        PassContributionRow(
-            stage_name="1. 代数化简与强度削弱 (Peephole)",
-            before_count=c0,
-            after_count=c1,
-            delta_text=fmt_delta(c0, c1),
-            detail="消除恒等运算（如 x+0, x*1）并削弱乘幂运算强度",
-        ),
-        PassContributionRow(
-            stage_name="2. 到达定义与常量传播折叠 (Reaching Defs)",
-            before_count=c1,
-            after_count=c2,
-            delta_text=fmt_delta(c1, c2),
-            detail="基于前向不动点传播唯一确定常量并编译期折叠算术/关系表达式",
-        ),
-        PassContributionRow(
-            stage_name="3. 活跃变量与链式死代码消除 (Live Vars + DCE)",
-            before_count=c2,
-            after_count=c3,
-            delta_text=fmt_delta(c2, c3),
-            detail="基于后向不动点多轮迭代剔除出口不活跃的无副作用死赋值链",
-        ),
-        PassContributionRow(
-            stage_name="4. 二次局部冗余清理 (Post-DCE Peephole)",
-            before_count=c3,
-            after_count=c4,
-            delta_text=fmt_delta(c3, c4),
-            detail="清理死代码删除后暴露的相邻冗余跳转与多余拷贝",
-        ),
-        PassContributionRow(
-            stage_name="5. 干扰图构造与 Kempe 图着色分配",
-            before_count=num_vars,
-            after_count=num_regs,
-            delta_text=f"{num_vars} 变量 → {num_regs} 寄存器",
-            detail="按活跃冲突边构建干扰图，分时复用物理寄存器 R0..Rk",
-        ),
-    ]
-    if outputs.target_prog is not None:
-        raw_asm = extract_raw_target_program(outputs)
-        before_asm = len(raw_asm.instructions) if raw_asm is not None else c4
-        after_asm = len(outputs.target_prog.instructions)
-        rows.append(
-            PassContributionRow(
-                stage_name="6. 目标汇编生成与后端自移动消除",
-                before_count=before_asm,
-                after_count=after_asm,
-                delta_text=fmt_delta(before_asm, after_asm),
-                detail="映射目标机器指令集并消除 MOV Ri, Ri 等寄存器自拷贝",
-            )
-        )
-    return rows
+    return []
 
 
 def format_set_display(items: list[str] | set[str], is_def_id: bool = False) -> str:

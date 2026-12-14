@@ -1,6 +1,6 @@
 """窥孔优化：简化代数及布尔表达式，削弱运算强度，移除冗余移动、跳转及跳转后的不可达指令。"""
 
-from typing import TYPE_CHECKING, List, Optional
+from typing import TYPE_CHECKING, List, Optional, Set
 
 from src.common.tac import Operand, TACInstruction, TACOp, TACProgram
 
@@ -66,7 +66,7 @@ class PeepholeOptimizer:
 
     @staticmethod
     def optimize_tac(tac_prog: TACProgram) -> TACProgram:
-        """对 TAC 应用代数简化、强度削弱和冗余跳转清理，返回全新指令列表。"""
+        """对 TAC 应用代数简化、强度削弱、冗余跳转、无引用标号及不可达指令清理，返回全新指令列表。"""
         instrs = [instr.clone() for instr in tac_prog.instructions]
         changed = True
 
@@ -75,9 +75,16 @@ class PeepholeOptimizer:
             new_instrs: List[TACInstruction] = []
             i = 0
             n = len(instrs)
+            referenced_labels = PeepholeOptimizer._referenced_labels(instrs)
 
             while i < n:
                 instr = instrs[i]
+
+                # 没有任何跳转指向的标号不再是控制流汇合点，可直接删除
+                if instr.op == TACOp.LABEL and instr.arg1 not in referenced_labels:
+                    changed = True
+                    i += 1
+                    continue
 
                 if instr.op == TACOp.BINARY:
                     simplified = PeepholeOptimizer._simplify_binary(instr)
@@ -98,12 +105,33 @@ class PeepholeOptimizer:
                     i += 1
                     continue
 
+                # 无条件跳转之后、下一个标号之前的指令不可能被执行到
+                if instr.op == TACOp.JMP:
+                    new_instrs.append(instr.clone())
+                    i += 1
+                    while i < n and instrs[i].op != TACOp.LABEL:
+                        changed = True
+                        i += 1
+                    continue
+
                 new_instrs.append(instr.clone())
                 i += 1
 
             instrs = new_instrs
 
         return TACProgram(instrs)
+
+    @staticmethod
+    def _referenced_labels(instrs: List[TACInstruction]) -> Set[Optional[Operand]]:
+        """收集所有被 Jmp 或 Cjmp 引用的标号名称。"""
+        labels: Set[Optional[Operand]] = set()
+        for instr in instrs:
+            if instr.op == TACOp.JMP:
+                labels.add(instr.arg1)
+            elif instr.op == TACOp.CJMP:
+                labels.add(instr.label_true)
+                labels.add(instr.label_false)
+        return labels
 
     @staticmethod
     def optimize_asm(target_prog: "TargetProgram") -> "TargetProgram":

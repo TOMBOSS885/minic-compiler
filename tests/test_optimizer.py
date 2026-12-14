@@ -108,6 +108,28 @@ class TestOptimizer(unittest.TestCase):
         cfg = ControlFlowGraph.build(tac)
         self.assertEqual(len(cfg.blocks), 2)
 
+    def test_constant_condition_folds_branch_and_removes_dead_arm(self):
+        code = """
+        int k = 0;
+        while (false) { k = 99; }
+        if (true) { print(1); } else { print(2); }
+        print(k);
+        """
+        opt_tac, _, _ = Optimizer().optimize(self._compile_to_tac(code))
+        text = opt_tac.to_string()
+        # 常量条件折叠为无条件跳转后，死分支、无引用标号与跳转本身都被清理
+        self.assertNotIn("Cjmp", text)
+        self.assertNotIn("99", text)
+        self.assertNotIn("print 2", text)
+        self.assertIn("print 1", text)
+
+    def test_short_circuit_result_is_folded_after_branch_cleanup(self):
+        code = "int c = 12; bool m = (c == 12) || false; print(m);"
+        opt_tac, _, _ = Optimizer().optimize(self._compile_to_tac(code))
+        # 分支清理后再做一轮常量传播，m 直接得到常量 1，短路临时量被消除
+        self.assertIn("m = 1", opt_tac.to_string())
+        self.assertNotIn("$t", opt_tac.to_string())
+
     def test_constant_propagation_continues_through_folded_definitions(self):
         code = "int a = 1; int b = a + 2; int c = b + 3; print(c);"
         tac = self._compile_to_tac(code)

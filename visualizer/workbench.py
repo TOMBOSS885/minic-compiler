@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from html import escape
 from pathlib import Path
 
 import streamlit as st
@@ -38,6 +39,7 @@ def main() -> None:
 
     correct_cases = discover_cases("correct")
     error_cases = discover_cases("error")
+    open_demo = st.query_params.get("demo") == "1"
 
     with st.sidebar:
         st.markdown("### 编译实验控制台")
@@ -46,26 +48,31 @@ def main() -> None:
         if not case_map:
             st.error("没有发现测试案例文件。")
             st.stop()
-        selected_label = st.selectbox("选择案例", list(case_map))
+        initial_case = next(
+            (i for i, label in enumerate(case_map) if open_demo and label.startswith("03_")), 0
+        )
+        selected_label = st.selectbox("选择案例", list(case_map), index=initial_case)
         selected_case = case_map[selected_label]
         enable_opt = st.checkbox("开启数据流优化 (-O)", value=True)
-        wide_mode = st.checkbox("宽屏上下叠放模式", value=False)
+        demo = st.toggle("数据流演示模式", value=open_demo)
+        wide_mode = st.checkbox("宽屏上下叠放模式", value=False) if not demo else False
 
         rel_path = Path(selected_case["path"]).relative_to(PROJECT_ROOT)
         st.caption(f"文件：`{rel_path}`")
         st.caption(f"说明：{selected_case['description']}")
-        st.markdown("---")
-        st.caption(
-            "**答辩演示建议**\n"
-            "- `05_optimization_benchmark`：常量折叠、链式死代码消除与 Kempe 图着色\n"
-            "- `03_while_loop_sum`：循环回边触发多轮不动点收敛\n"
-            "- 切换「错误案例」或改写源码：演示行列级精准诊断"
-        )
+        if not demo:
+            st.caption(
+                "开启「数据流演示模式」后，可用案例 03 逐轮查看循环回边，"
+                "用案例 05 查看死代码消除和寄存器分配。"
+            )
 
     # 预留顶部容器，待读取编辑器实时源码并运行流水线后再回填顶部状态条与指标卡
     top_dashboard = st.container()
 
-    if wide_mode:
+    if demo:
+        editor_pane = st.sidebar.container()
+        lab_pane = st.container()
+    elif wide_mode:
         editor_pane = st.container()
         lab_pane = st.container()
     else:
@@ -85,8 +92,22 @@ def main() -> None:
         Path(selected_case["path"]).name,
         enable_opt,
     )
-    metrics = extract_dashboard_metrics(outputs)
     failure = outputs.failure
+    if demo:
+        with top_dashboard:
+            mode = "开启优化" if enable_opt else "原始 TAC"
+            st.html(
+                '<div class="df-title"><h1>数据流推演</h1>'
+                f"<span>{escape(case_stem)}　/　{mode}</span></div>"
+            )
+        with lab_pane:
+            if failure:
+                show_diagnostics(outputs, source_code, selected_case["path"], category)
+            if outputs.cfg is not None:
+                show_cfg(outputs, source_code, selected_case["path"], category, demo=True)
+        return
+
+    metrics = extract_dashboard_metrics(outputs)
 
     with top_dashboard:
         render_masthead(

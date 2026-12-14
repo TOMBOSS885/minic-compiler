@@ -1,0 +1,21 @@
+digraph CFG {
+    node [shape=box, fontname="Courier"];
+    B0 [label="BB0:\nsafe_and = 0\nsafe_or = 1\nprint safe_and\nprint safe_or\ni = 0\ncount = 0"];
+    B1 [label="BB1:\nLabel L4\n$t8 = i < 4\nCjmp ($t8, L5, L6)"];
+    B2 [label="BB2:\nLabel L5\n$t10 = i != 0\n$t9 = $t10\nCjmp ($t9, L7, L8)"];
+    B3 [label="BB3:\nLabel L7\n$t11 = 12 / i\n$t12 = $t11 >= 4\n$t9 = $t12"];
+    B4 [label="BB4:\nLabel L8\nCjmp ($t9, L9, L10)"];
+    B5 [label="BB5:\nLabel L9\n$t13 = count + 1\ncount = $t13"];
+    B6 [label="BB6:\nLabel L10\n$t14 = i + 1\ni = $t14\nJmp L4"];
+    B7 [label="BB7:\nLabel L6\nprint count"];
+    B0 -> B1;
+    B1 -> B2;
+    B1 -> B7;
+    B2 -> B3;
+    B2 -> B4;
+    B3 -> B4;
+    B4 -> B5;
+    B4 -> B6;
+    B5 -> B6;
+    B6 -> B1;
+}

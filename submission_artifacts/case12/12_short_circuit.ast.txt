@@ -1,0 +1,59 @@
+Program (10 stmts)
+├── VarDecl: int x [with init] (line 2)
+│   └── IntLiteral: 0
+├── VarDecl: int y [with init] (line 3)
+│   └── IntLiteral: 5
+├── VarDecl: bool safe_and [with init] (line 6)
+│   └── BinaryExpr ('&&') -> bool
+│       ├── BinaryExpr ('!=') -> bool
+│       │   ├── Var: x -> int
+│       │   └── IntLiteral: 0
+│       └── BinaryExpr ('>') -> bool
+│           ├── BinaryExpr ('/') -> int
+│           │   ├── IntLiteral: 10
+│           │   └── Var: x -> int
+│           └── IntLiteral: 1
+├── VarDecl: bool safe_or [with init] (line 8)
+│   └── BinaryExpr ('||') -> bool
+│       ├── BinaryExpr ('!=') -> bool
+│       │   ├── Var: y -> int
+│       │   └── IntLiteral: 0
+│       └── BinaryExpr ('>') -> bool
+│           ├── BinaryExpr ('/') -> int
+│           │   ├── IntLiteral: 10
+│           │   └── Var: x -> int
+│           └── IntLiteral: 1
+├── PrintStmt (line 9)
+│   └── Var: safe_and -> bool
+├── PrintStmt (line 10)
+│   └── Var: safe_or -> bool
+├── VarDecl: int i [with init] (line 13)
+│   └── IntLiteral: 0
+├── VarDecl: int count [with init] (line 14)
+│   └── IntLiteral: 0
+├── WhileStmt (line 15)
+│   ├── BinaryExpr ('<') -> bool
+│   │   ├── Var: i -> int
+│   │   └── IntLiteral: 4
+│   └── Block (2 stmts)
+│       ├── IfStmt (line 16)
+│       │   ├── BinaryExpr ('&&') -> bool
+│       │   │   ├── BinaryExpr ('!=') -> bool
+│       │   │   │   ├── Var: i -> int
+│       │   │   │   └── IntLiteral: 0
+│       │   │   └── BinaryExpr ('>=') -> bool
+│       │   │       ├── BinaryExpr ('/') -> int
+│       │   │       │   ├── IntLiteral: 12
+│       │   │       │   └── Var: i -> int
+│       │   │       └── IntLiteral: 4
+│       │   └── Block (1 stmts)
+│       │       └── Assign: count = ... (line 17)
+│       │           └── BinaryExpr ('+') -> int
+│       │               ├── Var: count -> int
+│       │               └── IntLiteral: 1
+│       └── Assign: i = ... (line 19)
+│           └── BinaryExpr ('+') -> int
+│               ├── Var: i -> int
+│               └── IntLiteral: 1
+└── PrintStmt (line 21)
+    └── Var: count -> int
