@@ -15,3 +15,19 @@
 |案例包缺少源码及单独语义结果|scripts/export_examples.py 批量复制源文本，pipeline/artifacts.py 保存检查通过结果，统一 LF，单文件导出不覆盖用户源码|两份归档 132 个文件逐字节相同|
 
 测试中的界面文字断言同步为“虚拟寄存器”和“VM 执行步数”，继续精确匹配字段。既有除法保护、活跃冲突边及向零截断实现保留。未引入新语法。
+
+# 2026-12-14 合并后复核整改
+
+合并上游主分支与本地短路、分支折叠及数据流逐步推演后复核，发现以下问题。修复后本地运行 111 项测试全部通过，12 组正例重新导出的归档与仓库内容一致。
+
+|问题及原因|修改位置与处理|验证|
+|---|---|---|
+|联合迭代达到轮数上限时仍声明已达不动点|optimizer/pass_manager.py 记录 joint_converged，上限调为 64 轮，只有相邻两轮指令完全相同才确认收敛，否则提示“尚未确认收敛”|test_joint_fixed_point_requires_an_unchanged_pass、test_joint_iteration_budget_does_not_imply_convergence|
+|不可达分支中互相引用的标号与自环被保留|optimizer/cfg.py 新增 reachable_blocks，peephole.optimize_tac 先删除入口不可达的基本块|test_entry_reachability_removes_only_unreachable_cycles；if (false) 内的 while (true) 优化后只剩 k = 0 与 print k|
+|死代码消除批次与活跃分析轮数混在一起统计|optimizer/trace.py 新增 record_batch，按批记录来源阶段和当次扫描轮数，初次消除与联合迭代分开累计|test_deletion_totals_cover_initial_and_joint_phases、test_demo_identifies_which_pass_removed_each_batch|
+|超出 int64 的寄存器值导致界面表格渲染失败|visualizer/adapters/backend.py 十进制终值改为文本，views/backend.py 的 JSON 快照把超过 2^53 的值转为字符串|test_register_table_preserves_large_signed_integers|
+|超长连加触发 Python 递归上限|ast_nodes.BinaryExpr.left_chain 展开左结合链，语义分析、中间代码生成和 to_dict 改为循环处理；ast_printer 遇到深树改用显式栈，工作台超过 256 层只显示统计|test_long_left_chain_keeps_associativity_and_condition_value、test_long_expression_can_be_executed_and_exported、test_deep_tree_keeps_execution_and_diagnostics_available；550 项与 3000 项连加两种模式均输出正确|
+|同名程序切换模式后导出目录残留上次的可选产物|pipeline/artifacts.py 在未生成优化 TAC 或未执行时删除同名的 .opt.tac 与 .result.txt|test_export_replaces_only_the_same_programs_optional_output、test_compile_only_export_drops_previous_vm_result|
+|个人报告沿用旧分工与 85 项测试，且含成员姓名|报告按课堂展示分工改写（四人各 25%），数字同步到 111 项；reports/ 加入 .gitignore 并从公开仓库移除，由各成员单独提交|README 与验收记录不再链接报告目录|
+
+括号嵌套极深时，递归下降解析仍受 Python 递归上限约束。

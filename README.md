@@ -412,11 +412,10 @@ minic-compiler/
 │   ├── cases.json                    # 正反例中文描述、预期标准输出与预期拦截阶段的唯一清单
 │   ├── correct/*.mc                  # 12 个标准正确测试程序
 │   ├── error/*.mc                    # 16 个覆盖词法/语法/语义/运行时的错误测试程序
-│   └── test_*.py                     # 13 个测试模块（共 100 项单元测试与集成/架构守卫测试）
+│   └── test_*.py                     # 13 个测试模块（共 111 项单元测试与集成/架构守卫测试）
 ├── scripts/                          # 工程化辅助脚本
 │   ├── check_comments.py             # 基于 tokenize 与 AST 的全仓中文注释与文档字符串门禁
 │   └── export_examples.py            # 批量运行正例、核验标准输出并生成全套归档产物
-├── reports/                          # 四份个人课程设计 Word 报告
 └── submission_artifacts/             # 12 组正例自动生成的标准验收产物归档（case1 ~ case12）
 ```
 
@@ -525,7 +524,7 @@ python scripts/export_examples.py --output-dir minic-artifacts
 - **[MiniC 文法与语言规范](docs/grammar.md)**：词法、语法与语义规则。
 - **[项目验收记录](docs/acceptance_report.md)**：任务书要求对应情况及项目验证记录。
 - **[修改记录](docs/CHANGELOG.md)**：项目问题修复与改进记录。
-- **[个人课程设计报告](reports/)**：四份独立的 Word 报告。
+- **个人课程设计报告**：四份 Word 报告含成员姓名与学号，不纳入公开仓库，由各成员单独提交。
 - **[课程设计验收与答辩指南](docs/acceptance_defense_guide.md)**：含 5 分钟演示脚本、现场改代码触发四类报错指南、课堂数据流不动点与图着色演示话术、常见答辩问题与参考回答。
 - **[系统架构与语义约定](docs/architecture.md)**：模块单向依赖图、流水线状态机、静态语义细节、数据流传递方程与寄存器分配边界说明。
 - **[开发、测试与工程维护指南](docs/development.md)**：功能扩展代码落点、包管理规范、新增测试案例流程与 Git 协作准则。

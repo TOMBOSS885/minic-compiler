@@ -1,6 +1,6 @@
 # MiniC 最终验收记录
 
-合并版本在 Windows 本地运行 100 项测试，全部通过。下文的环境记录与个人报告分工沿用上游验收时的版本，课堂展示分工见[五分钟答辩大纲](plans/MiniC_五分钟答辩PPT大纲.md)。
+合并版本在 Windows 本地运行 111 项测试，全部通过。下文的环境记录沿用上游验收时的版本。个人报告已按课堂展示分工改写（四人各 25%），因含成员姓名与学号，不再纳入公开仓库，由各成员单独提交；课堂展示分工见[五分钟答辩大纲](plans/MiniC_五分钟答辩PPT大纲.md)。
 
 上游验收记录为 2026-12-14，Windows 原生环境，Python 3.12.7。技术验收通过，个人贡献待核实。
 
@@ -14,7 +14,7 @@
 |四（四）中间代码|IRGenerator 生成常量、移动、一元、二元、Label、Cjmp、Jmp 和 print。归档提供原始及优化 TAC。|
 |四（五）目标与执行|CodeGenerator 输出 .asm，VirtualMachine 执行相同的内存目标程序。test_assembly 对照所有正确案例。|
 |五、六 基础语言与示例|int、bool、声明、赋值、四则、六种比较、逻辑与或非、if/else 和 while 均支持。见 grammar.md 和下表。|
-|七、八 提交与个人考核|src、visualizer、scripts、tests、入口、依赖文件、docs、submission_artifacts、reports 已备齐。四份个人报告须本人复核。|
+|七、八 提交与个人考核|src、visualizer、scripts、tests、入口、依赖文件、docs、submission_artifacts 已备齐。四份个人报告不入库，由本人复核后单独提交。|
 |九 扩展|保留 print、短路、CFG、到达定义、常量传播与折叠、活跃变量、死代码消除、窥孔、图着色和 Web 展示。|
 
 ## 合并后复核的标准案例
