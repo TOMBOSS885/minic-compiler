@@ -4,9 +4,12 @@ on: [push, pull_request]
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    env:
+      PYTHONUTF8: "1"
+    runs-on: ${{ matrix.os }}
     strategy:
       matrix:
+        os: [ubuntu-latest, windows-latest]
         python-version: ["3.10", "3.12", "3.14"]
     steps:
       - uses: actions/checkout@v4
@@ -20,5 +23,6 @@ jobs:
       - run: python -m mypy
       - run: python scripts/check_comments.py
       - run: python run_tests.py
-      - run: python scripts/export_examples.py --output-dir /tmp/minic-artifacts
+      - run: python scripts/export_examples.py --output-dir submission_artifacts
+      - run: git diff --exit-code --ignore-space-at-eol -- submission_artifacts
 

@@ -7,46 +7,16 @@ from html import escape
 
 import streamlit as st
 
-from src.optimizer.replay import BlockStep, explain_step
-from src.optimizer.trace import LivenessTrace, ReachingDefTrace
 from src.pipeline.models import PipelineResult
-from visualizer.inspector import format_set_display
-
-Trace = ReachingDefTrace | LivenessTrace
-
-
-def _focus_graph(trace: Trace, step: BlockStep, iteration: int) -> str:
-    """所有边均沿控制流方向绘制，强调本次读取的前驱或后继。"""
-    forward = isinstance(trace, ReachingDefTrace)
-    bid = step.block.block_id
-    sources = {c.block_id: c.iteration for c in step.contributions}
-    lines = [
-        "digraph Flow {",
-        'graph [rankdir=TB, nodesep=0.25, ranksep=0.35, bgcolor="transparent"];',
-        'node [shape=box, style="rounded,filled", fontname="Consolas", fontsize=14, '
-        'width=0.85, height=0.4, color="#cbd5e1", fillcolor="#f1f5f9", fontcolor="#334155"];',
-        'edge [color="#94a3b8", arrowsize=0.7];',
-    ]
-    for block in trace.blocks:
-        n = block.block_id
-        style = ""
-        if n == bid:
-            style = ', fillcolor="#0f4c81", color="#0f4c81", fontcolor="white"'
-        elif n in sources:
-            style = (
-                ', fillcolor="#d8f5ef", color="#087469"'
-                if sources[n] == iteration
-                else ', fillcolor="#fff2d8", color="#a45a09"'
-            )
-        lines.append(f'B{n} [label="BB{n}"{style}];')
-        for succ in block.successors:
-            attrs = ""
-            origin, target = (n, succ) if forward else (succ, n)
-            if target == bid:
-                color = "#087469" if sources[origin] == iteration else "#a45a09"
-                attrs = f' [penwidth=2.4, color="{color}"]'
-            lines.append(f"B{n} -> B{succ}{attrs};")
-    return "\n".join([*lines, "}"])
+from visualizer.adapters.common import format_set_display
+from visualizer.adapters.replay import (
+    BlockStep,
+    ReachingDefTrace,
+    Trace,
+    default_block,
+    explain_step,
+    focus_graph,
+)
 
 
 def _marked_set(values: list[str], previous: list[str]) -> str:
@@ -157,16 +127,7 @@ def render_replay(trace: Trace, outputs: PipelineResult) -> None:
     prefix = "reach" if forward else "live"
     digest = sha256(outputs.source_code.encode("utf-8")).hexdigest()[:12]
     key = f"{prefix}_{outputs.optimize}_{digest}"
-    # 优先定位下一轮仍会收到信息的块，便于固定在循环头观察回边。
-    positions = {bid: index for index, bid in enumerate(order)}
-    focus = order[0]
-    for bid in order:
-        neighbors = blocks[bid].predecessors if forward else blocks[bid].successors
-        if any(positions[n] >= positions[bid] for n in neighbors):
-            focus = bid
-            break
-        if len(neighbors) > 1 and focus == order[0]:
-            focus = bid
+    focus = default_block(trace)
     stage = "局部化简后 · 常量传播前" if forward else "常量传播后 · 首次死代码消除前"
     if not outputs.optimize:
         stage = "原始 TAC · 仅分析"
@@ -200,7 +161,7 @@ def render_replay(trace: Trace, outputs: PipelineResult) -> None:
     st.html(f'<div class="df-order"><span>{stage}</span><span>{method}　{sequence}</span></div>')
     graph, calculation = st.columns([0.33, 0.67])
     with graph:
-        st.graphviz_chart(_focus_graph(trace, step, iteration), width="stretch", height=235)
+        st.graphviz_chart(focus_graph(trace, step, iteration), width="stretch", height=235)
         st.caption(
             "深蓝表示选中块。箭头沿控制流方向，粗线标出本次汇合所用的边。下划线表示新增元素。"
         )

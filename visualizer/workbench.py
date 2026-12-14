@@ -8,15 +8,14 @@ from pathlib import Path
 import streamlit as st
 
 from src.pipeline.runner import PipelineRunner
+from visualizer.adapters import extract_dashboard_metrics
 from visualizer.cases import PROJECT_ROOT, discover_cases
 from visualizer.components import (
     render_kpi_dashboard,
     render_masthead,
     render_stage_overview,
 )
-from visualizer.inspector import extract_dashboard_metrics
 from visualizer.views import (
-    render_artifact_export_box,
     show_ast,
     show_cfg,
     show_diagnostics,
@@ -123,7 +122,6 @@ def main() -> None:
             st.error(f"流水线在【{failure.stage.value}】阶段停止：{type(failure.error).__name__}")
         else:
             st.success("流水线已完成：全部编译与虚拟机执行阶段通过。")
-        render_artifact_export_box(outputs, case_stem, key_suffix="workspace")
 
     with lab_pane:
         view_functions = [

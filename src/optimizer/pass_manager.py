@@ -63,7 +63,7 @@ class OptimizationReport:
 
     @property
     def reg_reduction_pct(self) -> float:
-        """返回虚拟变量收敛为物理寄存器的压缩百分比。"""
+        """返回虚拟变量收敛为虚拟寄存器的压缩百分比。"""
         if not self.num_vars:
             return 0.0
         return (self.num_vars - self.num_regs) / self.num_vars * 100.0
@@ -79,7 +79,7 @@ class OptimizationReport:
 
     @property
     def cycle_reduction_pct(self) -> Optional[float]:
-        """返回虚拟机执行时钟周期缩减百分比；未执行对比时返回 None。"""
+        """返回虚拟机执行步数缩减百分比；未执行对比时返回 None。"""
         if self.raw_cycles is None or self.opt_cycles is None:
             return None
         if not self.raw_cycles:
@@ -95,7 +95,7 @@ class OptimizationReport:
             ),
             (
                 f"  - Variables/Temporaries: {self.num_vars} mapped to {self.num_regs} "
-                f"physical registers ({self.reg_reduction_pct:.1f}% reduction)"
+                f"virtual registers ({self.reg_reduction_pct:.1f}% reduction)"
             ),
         ]
         if self.raw_asm_count is not None and self.opt_asm_count is not None:
@@ -225,7 +225,7 @@ class Optimizer:
             )
         )
 
-        # 第五阶段：构造变量活跃干扰图并执行 Kempe 图着色物理寄存器分配
+        # 第五阶段：构造变量活跃干扰图并执行 Kempe 图着色虚拟寄存器分配
         cfg3 = ControlFlowGraph.build(tac_final)
         interference_graph = InterferenceGraph.build_from_cfg(cfg3)
         allocator = GraphColoringAllocator(interference_graph)
@@ -243,7 +243,7 @@ class Optimizer:
                 after_count=opt_count,
                 detail=(
                     f"{num_vars} 个虚拟变量（{len(reg_alloc_trace.edges)} 条冲突边）"
-                    f"映射至 {num_regs} 个物理寄存器"
+                    f"映射至 {num_regs} 个虚拟寄存器"
                 ),
             )
         )

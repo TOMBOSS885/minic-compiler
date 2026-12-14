@@ -98,6 +98,20 @@ class TestIRGenerator(unittest.TestCase):
                 self.assertIsNone(result.failure)
                 self.assertEqual(result.vm_result.stdout, "0")
 
+    def test_short_circuit_evaluated_rhs_keeps_location(self):
+        """右侧必须执行时，优化前后都将除零定位到原始除号。"""
+        for left in ("true &&", "false ||"):
+            line = f"bool a = {left} (10 / x > 1);"
+            for optimize in (False, True):
+                with self.subTest(left=left, optimize=optimize):
+                    result = PipelineRunner().run("int x = 0;\n" + line, optimize=optimize)
+                    self.assertIsNotNone(result.failure)
+                    error = result.failure.error
+                    self.assertIn("Division by zero", str(error))
+                    self.assertEqual(
+                        (error.location.line, error.location.column), (2, line.index("/") + 1)
+                    )
+
     def test_generator_reuse_starts_a_fresh_program(self):
         generator = IRGenerator()
         first = Parser(Lexer("int a = 1;").tokenize()).parse()
@@ -110,6 +124,29 @@ class TestIRGenerator(unittest.TestCase):
         self.assertEqual(first_tac, "a = 1")
         self.assertEqual(second_tac, "b = 2")
         self.assertEqual(first_program.to_string(), first_tac)
+
+    def test_logical_short_circuit_generates_control_flow_jumps(self):
+        """验证 && 与 || 在中间代码阶段采用 Cjmp + Label 控制流实现短路求值。"""
+        code = "int x = 0; bool a = (x != 0) && (10 / x > 1); bool b = (x == 0) || (10 / x > 1);"
+        ast = Parser(Lexer(code).tokenize(), code).parse()
+        SemanticAnalyzer().analyze(ast)
+        tac_prog = IRGenerator().generate(ast)
+
+        ops = [instr.op for instr in tac_prog.instructions]
+        self.assertEqual(ops.count(TACOp.CJMP), 2)
+        self.assertEqual(ops.count(TACOp.LABEL), 4)
+        self.assertNotIn(TACOp.JMP, ops)
+        self.assertTrue(all(instr.location is not None for instr in tac_prog.instructions))
+        targets = {
+            label
+            for instr in tac_prog.instructions
+            if instr.op == TACOp.CJMP
+            for label in (instr.label_true, instr.label_false)
+        }
+        self.assertEqual(targets, {i.arg1 for i in tac_prog.instructions if i.op == TACOp.LABEL})
+        # 短路翻译不应直接生成求值两侧的 && / || 二元指令
+        self.assertNotIn("&&", tac_prog.to_string())
+        self.assertNotIn("||", tac_prog.to_string())
 
 
 if __name__ == "__main__":

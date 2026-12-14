@@ -24,6 +24,8 @@ docs/
 submission_artifacts/
 lecture_transcript.txt
 *.docx
+*.pptx
+scripts/build_defense_ppt.py
 ~$*
 .~*
 

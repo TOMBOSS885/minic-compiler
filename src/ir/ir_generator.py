@@ -21,7 +21,7 @@ from src.common.ast_nodes import (
     VarExpr,
     WhileStmt,
 )
-from src.common.tac import Operand, TACInstruction, TACOp, TACProgram
+from src.common.tac import TACInstruction, TACOp, TACProgram
 
 
 class IRGenerator(ASTVisitor):
@@ -73,12 +73,9 @@ class IRGenerator(ASTVisitor):
 
     def _emit_assignment(self, target: str, expression: Expr) -> None:
         """声明初始化与普通赋值使用相同的指令选择规则。"""
-        self._emit_move(target, expression.accept(self))
-
-    def _emit_move(self, target: str, operand: Operand) -> None:
-        """按右值是立即数还是变量，生成常量赋值或数据移动指令。"""
+        operand = expression.accept(self)
         op = TACOp.ASSIGN_CONST if isinstance(operand, int) else TACOp.ASSIGN_VAR
-        self.emit(TACInstruction(op, result=target, arg1=operand))
+        self.emit(TACInstruction(op, location=expression.location, result=target, arg1=operand))
 
     def visit_block(self, node: BlockStmt) -> None:
         for stmt in node.statements:
@@ -93,46 +90,58 @@ class IRGenerator(ASTVisitor):
             label_else = self.new_label()
             self.emit(
                 TACInstruction(
-                    op=TACOp.CJMP, result=cond_res, label_true=label_then, label_false=label_else
+                    location=node.location,
+                    op=TACOp.CJMP,
+                    result=cond_res,
+                    label_true=label_then,
+                    label_false=label_else,
                 )
             )
-            self.emit(TACInstruction(op=TACOp.LABEL, arg1=label_then))
+            self.emit(TACInstruction(location=node.location, op=TACOp.LABEL, arg1=label_then))
             node.then_branch.accept(self)
-            self.emit(TACInstruction(op=TACOp.JMP, arg1=label_end))
+            self.emit(TACInstruction(location=node.location, op=TACOp.JMP, arg1=label_end))
 
-            self.emit(TACInstruction(op=TACOp.LABEL, arg1=label_else))
+            self.emit(TACInstruction(location=node.location, op=TACOp.LABEL, arg1=label_else))
             node.else_branch.accept(self)
-            self.emit(TACInstruction(op=TACOp.LABEL, arg1=label_end))
+            self.emit(TACInstruction(location=node.location, op=TACOp.LABEL, arg1=label_end))
         else:
             self.emit(
                 TACInstruction(
-                    op=TACOp.CJMP, result=cond_res, label_true=label_then, label_false=label_end
+                    location=node.location,
+                    op=TACOp.CJMP,
+                    result=cond_res,
+                    label_true=label_then,
+                    label_false=label_end,
                 )
             )
-            self.emit(TACInstruction(op=TACOp.LABEL, arg1=label_then))
+            self.emit(TACInstruction(location=node.location, op=TACOp.LABEL, arg1=label_then))
             node.then_branch.accept(self)
-            self.emit(TACInstruction(op=TACOp.LABEL, arg1=label_end))
+            self.emit(TACInstruction(location=node.location, op=TACOp.LABEL, arg1=label_end))
 
     def visit_while(self, node: WhileStmt) -> None:
         label_start = self.new_label()
         label_body = self.new_label()
         label_exit = self.new_label()
 
-        self.emit(TACInstruction(op=TACOp.LABEL, arg1=label_start))
+        self.emit(TACInstruction(location=node.location, op=TACOp.LABEL, arg1=label_start))
         cond_res = node.cond.accept(self)
         self.emit(
             TACInstruction(
-                op=TACOp.CJMP, result=cond_res, label_true=label_body, label_false=label_exit
+                location=node.location,
+                op=TACOp.CJMP,
+                result=cond_res,
+                label_true=label_body,
+                label_false=label_exit,
             )
         )
-        self.emit(TACInstruction(op=TACOp.LABEL, arg1=label_body))
+        self.emit(TACInstruction(location=node.location, op=TACOp.LABEL, arg1=label_body))
         node.body.accept(self)
-        self.emit(TACInstruction(op=TACOp.JMP, arg1=label_start))
-        self.emit(TACInstruction(op=TACOp.LABEL, arg1=label_exit))
+        self.emit(TACInstruction(location=node.location, op=TACOp.JMP, arg1=label_start))
+        self.emit(TACInstruction(location=node.location, op=TACOp.LABEL, arg1=label_exit))
 
     def visit_print(self, node: PrintStmt) -> None:
         expr_res = node.expr.accept(self)
-        self.emit(TACInstruction(op=TACOp.PRINT, arg1=expr_res))
+        self.emit(TACInstruction(location=node.location, op=TACOp.PRINT, arg1=expr_res))
 
     def visit_binary(self, node: BinaryExpr) -> str:
         if node.op in ("&&", "||"):
@@ -142,7 +151,12 @@ class IRGenerator(ASTVisitor):
         temp = self.new_temp()
         self.emit(
             TACInstruction(
-                op=TACOp.BINARY, result=temp, arg1=left_res, arg2=right_res, operator=node.op
+                location=node.location,
+                op=TACOp.BINARY,
+                result=temp,
+                arg1=left_res,
+                arg2=right_res,
+                operator=node.op,
             )
         )
         return temp
@@ -160,7 +174,7 @@ class IRGenerator(ASTVisitor):
         这样 (x != 0) && (10 / x > 1) 在 x 为 0 时不会执行除法。
         """
         result = self.new_temp()
-        self._emit_move(result, node.left.accept(self))
+        self._emit_assignment(result, node.left)
         label_rhs = self.new_label()
         label_end = self.new_label()
         if node.op == "&&":
@@ -169,18 +183,30 @@ class IRGenerator(ASTVisitor):
             true_target, false_target = label_end, label_rhs
         self.emit(
             TACInstruction(
-                op=TACOp.CJMP, result=result, label_true=true_target, label_false=false_target
+                location=node.location,
+                op=TACOp.CJMP,
+                result=result,
+                label_true=true_target,
+                label_false=false_target,
             )
         )
-        self.emit(TACInstruction(op=TACOp.LABEL, arg1=label_rhs))
-        self._emit_move(result, node.right.accept(self))
-        self.emit(TACInstruction(op=TACOp.LABEL, arg1=label_end))
+        self.emit(TACInstruction(location=node.location, op=TACOp.LABEL, arg1=label_rhs))
+        self._emit_assignment(result, node.right)
+        self.emit(TACInstruction(location=node.location, op=TACOp.LABEL, arg1=label_end))
         return result
 
     def visit_unary(self, node: UnaryExpr) -> str:
         operand_res = node.operand.accept(self)
         temp = self.new_temp()
-        self.emit(TACInstruction(op=TACOp.UNARY, result=temp, arg1=operand_res, operator=node.op))
+        self.emit(
+            TACInstruction(
+                location=node.location,
+                op=TACOp.UNARY,
+                result=temp,
+                arg1=operand_res,
+                operator=node.op,
+            )
+        )
         return temp
 
     def visit_var(self, node: VarExpr) -> str:

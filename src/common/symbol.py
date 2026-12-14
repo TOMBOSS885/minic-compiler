@@ -12,7 +12,7 @@ class Symbol:
     type_name: str  # 类型仅为 int 或 bool
     scope_id: int
     location: SourceLocation
-    is_initialized: bool = False
+    is_initialized: bool = False  # 当前作用域退出时的确定初始化快照
 
     @property
     def storage_name(self) -> str:

@@ -211,6 +211,7 @@ class ReachingDefinitionsAnalyzer:
                     same_var_defs = self.var_to_defs.get(var, set())
                     current_in = (current_in - same_var_defs) | {did}
 
+                new_instr.location = orig_instr.location
                 new_instructions.append(new_instr)
 
         self.last_rewritten_count = rewritten_count

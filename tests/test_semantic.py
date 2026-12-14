@@ -66,7 +66,7 @@ class TestSemanticAnalyzer(unittest.TestCase):
         self.assertIn("before initialization", ctx.exception.message)
 
     def test_branch_only_initialization_is_not_definite(self):
-        code = "int value; if (true) { value = 1; } print(value);"
+        code = "bool flag=true; int value; if (flag) { value = 1; } print(value);"
         ast = Parser(Lexer(code).tokenize(), code).parse()
         with self.assertRaises(SemanticError) as ctx:
             SemanticAnalyzer().analyze(ast)

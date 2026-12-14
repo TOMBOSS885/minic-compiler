@@ -1,9 +1,8 @@
-"""验证可视化工作台的指标盘、数据流迭代表、干扰图、产物打包及安全转义诊断。"""
+"""验证可视化工作台的适配/视图分层解耦、指标盘、数据流迭代表、干扰图及安全转义诊断。"""
 
+import ast
 import importlib.util
-import io
 import unittest
-import zipfile
 from html.parser import HTMLParser
 from pathlib import Path
 from types import SimpleNamespace
@@ -53,6 +52,15 @@ class TestVisualizer(unittest.TestCase):
 
     def markdown_bodies(self, app):
         return [element.value for element in app.markdown]
+
+    def test_editor_reruns(self):
+        app = self.open_app()
+        for source in ("", "int 中文=42;print(中文);", "print(3/0);", "print(42);"):
+            app.text_area[0].set_value(source).run()
+            self.assertFalse(app.exception)
+            self.assertEqual(bool(app.error), "/0" in source)
+            if "42" in source:
+                self.assertTrue(any("42" in v for v in self.terminal_panels(app)))
 
     def test_symbol_table_and_stdout_are_rendered(self):
         app = self.open_app()
@@ -145,7 +153,7 @@ class TestVisualizer(unittest.TestCase):
             "CFG 基本块数",
             "TAC 指令精简率",
             "寄存器压缩比",
-            "VM 执行时钟周期",
+            "VM 执行步数",
         ):
             self.assertIn(kpi_label, joined_md)
         self.assertIn("较未优化省", joined_md)
@@ -246,7 +254,7 @@ class TestVisualizer(unittest.TestCase):
 
         all_columns = [set(df.value.columns) for df in app.dataframe]
         self.assertTrue(
-            any({"虚拟变量", "物理寄存器", "冲突度数"}.issubset(cols) for cols in all_columns)
+            any({"虚拟变量", "虚拟寄存器", "冲突度数"}.issubset(cols) for cols in all_columns)
         )
         self.assertTrue(any({"优化 Pass 阶段", "优化收益"}.issubset(cols) for cols in all_columns))
 
@@ -256,43 +264,24 @@ class TestVisualizer(unittest.TestCase):
         joined_md = "\n".join(self.markdown_bodies(app))
         self.assertIn("-O0 原始直译模式", joined_md)
 
-    def test_in_memory_artifacts_zip_and_structured_trace_adapter(self):
+    def test_structured_trace_adapter_and_no_zip_download(self):
         from src.pipeline.runner import PipelineRunner
         from visualizer.inspector import (
-            build_artifacts_zip,
             extract_dashboard_metrics,
             extract_liveness_view,
             extract_reaching_def_view,
             extract_reg_alloc_view,
         )
 
+        # 验证界面中已移除一键下载课程包按钮
+        app = self.open_app()
+        self.assertFalse(app.exception)
+        self.assertEqual(len(app.get("download_button")), 0)
+
         source_path = Path(__file__).parent.resolve() / "correct" / "05_optimization_benchmark.mc"
         source = source_path.read_text(encoding="utf-8")
         result = PipelineRunner().run(source, source_path.name, optimize=True)
         raw_before = result.tac_raw.to_string() if result.tac_raw else ""
-
-        zip_bytes, file_list = build_artifacts_zip(result, "05_optimization_benchmark")
-        self.assertEqual(len(file_list), 10)
-        with zipfile.ZipFile(io.BytesIO(zip_bytes), "r") as archive:
-            names = set(archive.namelist())
-            for suffix in (
-                "token",
-                "ast.txt",
-                "ast.json",
-                "ast.dot",
-                "symbols.txt",
-                "tac",
-                "opt.tac",
-                "cfg.dot",
-                "asm",
-                "result.txt",
-            ):
-                self.assertIn(f"05_optimization_benchmark.{suffix}", names)
-
-        # 验证失败案例绝不伪造未执行阶段的验收产物
-        err_result = PipelineRunner().run("int bad = @;", "bad.mc", optimize=True)
-        _, err_files = build_artifacts_zip(err_result, "bad")
-        self.assertEqual(err_files, [])
 
         # 验证核心层挂载结构化追踪对象时可无缝读取，且原始中间代码零篡改
         assert result.opt_report is not None
@@ -362,7 +351,7 @@ class TestVisualizer(unittest.TestCase):
                     name="干扰图构建与图着色分配",
                     before_count=15,
                     after_count=15,
-                    detail="2 个虚拟变量映射至 2 个物理寄存器",
+                    detail="2 个虚拟变量映射至 2 个虚拟寄存器",
                 ),
             ],
         )
@@ -384,6 +373,109 @@ class TestVisualizer(unittest.TestCase):
         self.assertEqual(reg_view.pass_rows[1].delta_text, "2 变量 → 2 寄存器")
         self.assertEqual(metrics.raw_vm_cycles, 99)
         self.assertEqual(result.tac_raw.to_string() if result.tac_raw else "", raw_before)
+
+
+class TestVisualizerArchitectureAndAdapters(unittest.TestCase):
+    """验证可视化数据适配层与视图渲染层严格解耦，且各阶段适配器可独立单测。"""
+
+    def _imported_modules(self, path: Path) -> set[str]:
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        modules: set[str] = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    modules.add(alias.name)
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                modules.add(node.module)
+        return modules
+
+    def test_adapters_do_not_import_streamlit_and_views_do_not_import_compiler_internals(self):
+        root = Path(__file__).resolve().parent.parent / "visualizer"
+        adapter_files = sorted((root / "adapters").glob("*.py"))
+        view_files = sorted((root / "views").glob("*.py"))
+        self.assertTrue(adapter_files)
+        self.assertTrue(view_files)
+
+        for path in adapter_files:
+            imported = self._imported_modules(path)
+            self.assertFalse(
+                any(m == "streamlit" or m.startswith("streamlit.") for m in imported),
+                f"数据适配层禁止导入 streamlit: {path.name}",
+            )
+
+        forbidden_core_prefixes = (
+            "src.lexer",
+            "src.parser",
+            "src.semantic",
+            "src.ir",
+            "src.optimizer",
+            "src.codegen",
+            "src.vm",
+            "src.common",
+        )
+        for path in view_files:
+            imported = self._imported_modules(path)
+            for mod in imported:
+                self.assertFalse(
+                    any(mod == p or mod.startswith(f"{p}.") for p in forbidden_core_prefixes),
+                    f"视图渲染层 {path.name} 不应直接依赖编译器内部模块 {mod}，请经由 adapters 层适配",
+                )
+
+    def test_all_stage_adapters_extract_structured_views_without_streamlit(self):
+        from src.pipeline.runner import PipelineRunner
+        from visualizer.adapters import (
+            extract_ast_view,
+            extract_cfg_view,
+            extract_dashboard_metrics,
+            extract_diagnostics_view,
+            extract_execution_view,
+            extract_liveness_view,
+            extract_reaching_def_view,
+            extract_reg_alloc_view,
+            extract_stage_cards,
+            extract_symbol_table_view,
+            extract_token_view,
+        )
+
+        source_path = Path(__file__).parent.resolve() / "correct" / "05_optimization_benchmark.mc"
+        source = source_path.read_text(encoding="utf-8")
+        result = PipelineRunner().run(source, source_path.name, optimize=True)
+
+        cards = extract_stage_cards(result)
+        metrics = extract_dashboard_metrics(result)
+        token_view = extract_token_view(result)
+        ast_view = extract_ast_view(result)
+        sym_view = extract_symbol_table_view(result)
+        cfg_view = extract_cfg_view(result)
+        reach_view = extract_reaching_def_view(result)
+        live_view = extract_liveness_view(result)
+        reg_view = extract_reg_alloc_view(result)
+        exec_view = extract_execution_view(result)
+        diag_view = extract_diagnostics_view(result, source, source_path.name)
+
+        self.assertEqual(len(cards), 6)
+        self.assertGreater(metrics.token_count or 0, 0)
+        assert token_view is not None
+        assert ast_view is not None
+        assert sym_view is not None
+        assert cfg_view is not None
+        assert reach_view is not None
+        assert live_view is not None
+        assert reg_view is not None
+
+        self.assertEqual(token_view.total_count, len(token_view.rows))
+        self.assertIn("digraph AST", ast_view.dot_source)
+        self.assertGreater(sym_view.symbol_count, 0)
+        self.assertTrue(cfg_view.has_comparison)
+        self.assertTrue(cfg_view.topology_rows)
+        self.assertTrue(reach_view.iteration_table_rows)
+        self.assertTrue(live_view.eliminated_instructions)
+        self.assertTrue(reg_view.allocation_table_rows)
+        self.assertTrue(reg_view.pass_table_rows)
+        self.assertTrue(exec_view.has_vm_result)
+        self.assertTrue(exec_view.register_rows)
+        self.assertFalse(diag_view.has_failure)
+        self.assertEqual(len(diag_view.status_rows), 7)
 
 
 if __name__ == "__main__":

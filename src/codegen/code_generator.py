@@ -25,7 +25,7 @@ class CodeGenerator:
     _UNARY_MNEMONICS = {"-": "NEG", "!": "NOT"}
 
     def __init__(self, reg_map: Optional[Dict[str, str]] = None):
-        """reg_map 将变量和临时量映射到物理寄存器；省略时保留虚拟寄存器名。"""
+        """reg_map 将变量和临时量映射到虚拟寄存器；省略时保留虚拟寄存器名。"""
         self.reg_map = dict(reg_map) if reg_map else {}
 
     def _resolve(self, var_or_const: Optional[Operand]) -> Operand:
@@ -87,5 +87,6 @@ class CodeGenerator:
             else:
                 raise ValueError(f"Unsupported TAC operation: {tac.op!r}")
 
+            prog.instructions[-1].location = tac.location
         prog.add(TargetInstruction("HALT"))
         return PeepholeOptimizer.optimize_asm(prog) if peephole else prog

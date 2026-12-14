@@ -31,6 +31,11 @@ Thumbs.db
 ~$*.xlsx
 ~$*.pptx
 
+# 答辩演示文稿与 PPT 生成脚本/素材（本地离线生成，不纳入代码仓库）
+*.pptx
+docs/ppt_assets/
+scripts/build_defense_ppt.py
+
 # 本机环境变量、凭据与临时导出目录
 .env
 .env.*

@@ -101,11 +101,13 @@ class Parser:
         return Program(statements, loc)
 
     # 语句解析
-    def _parse_statement(self) -> Optional[Stmt]:
+    def _parse_statement(self, declarations: bool = True) -> Optional[Stmt]:
         tok = self._peek()
 
         # 变量声明：以 int 或 bool 开头
         if tok.type in (TokenType.KEYWORD_INT, TokenType.KEYWORD_BOOL):
+            if not declarations:
+                raise SyntaxError("Declaration requires a braced block", location=tok.location)
             return self._parse_var_decl()
 
         # 代码块：花括号包围的语句序列
@@ -173,13 +175,13 @@ class Parser:
         self._consume(TokenType.LPAREN, "Expected '(' after 'if'")
         cond = self._parse_expression()
         self._consume(TokenType.RPAREN, "Expected ')' after if condition")
-        then_branch = self._parse_statement()
+        then_branch = self._parse_statement(False)
         if then_branch is None:
             then_branch = BlockStmt([], if_tok.location)
 
         else_branch = None
         if self._match(TokenType.KEYWORD_ELSE):
-            else_branch = self._parse_statement()
+            else_branch = self._parse_statement(False)
             if else_branch is None:
                 else_branch = BlockStmt([], if_tok.location)
 
@@ -190,7 +192,7 @@ class Parser:
         self._consume(TokenType.LPAREN, "Expected '(' after 'while'")
         cond = self._parse_expression()
         self._consume(TokenType.RPAREN, "Expected ')' after while condition")
-        body = self._parse_statement()
+        body = self._parse_statement(False)
         if body is None:
             body = BlockStmt([], while_tok.location)
         return WhileStmt(cond, body, while_tok.location)

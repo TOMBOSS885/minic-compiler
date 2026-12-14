@@ -1,4 +1,4 @@
-"""构造变量活跃干扰图，并使用 Kempe 启发式图着色算法分配物理寄存器。"""
+"""构造变量活跃干扰图，并使用 Kempe 启发式图着色算法分配虚拟寄存器。"""
 
 from typing import Dict, List, Optional, Set, Tuple
 
@@ -53,14 +53,14 @@ class InterferenceGraph:
         graph = cls()
 
         for instr, in_vars, out_vars in stmt_liveness:
-            # 即使孤立变量无冲突边，也必须纳入干扰图以分配物理寄存器。
+            # 即使孤立变量无冲突边，也必须纳入干扰图以分配虚拟寄存器。
             for variable in instr.get_uses():
                 graph.add_node(variable)
             defined = instr.get_def()
             if defined is not None:
                 graph.add_node(defined)
 
-            # 同一程序点同时活跃的变量不能共享同一物理寄存器
+            # 同一程序点同时活跃的变量不能共享同一虚拟寄存器
             for v_set in (in_vars, out_vars):
                 v_list = sorted(v_set)
                 for i in range(len(v_list)):
@@ -120,6 +120,8 @@ class GraphColoringAllocator:
         adj = {n: set(self.graph.adj.get(n, set())) for n in nodes}
 
         stack: List[str] = []
+        if max_registers is not None and (type(max_registers) is not int or max_registers < 1):
+            raise ValueError("max_registers must be a positive integer")
         k = max_registers if max_registers else max(len(nodes), 1)
         remaining = set(nodes)
 
@@ -143,7 +145,7 @@ class GraphColoringAllocator:
 
         simplify_order = list(stack)
 
-        # 第二阶段：弹栈重构并贪心选取与已着色邻居不冲突的最小物理寄存器编号
+        # 第二阶段：弹栈重构并贪心选取与已着色邻居不冲突的最小虚拟寄存器编号
         colors: Dict[str, int] = {}
         while stack:
             node = stack.pop()
@@ -152,6 +154,8 @@ class GraphColoringAllocator:
             color_id = 0
             while color_id in neighbor_colors:
                 color_id += 1
+            if color_id >= k:
+                raise ValueError(f"Cannot allocate within {k} registers without spilling")
             colors[node] = color_id
 
         reg_map = {node: f"R{colors[node]}" for node in sorted(colors.keys())}
@@ -165,6 +169,6 @@ class GraphColoringAllocator:
         return reg_map, trace
 
     def allocate(self, max_registers: Optional[int] = None) -> Dict[str, str]:
-        """使用 Kempe 启发式算法着色，返回变量名到物理寄存器名的映射。"""
+        """使用 Kempe 启发式算法着色，返回变量名到虚拟寄存器名的映射。"""
         reg_map, _ = self.allocate_with_trace(max_registers=max_registers)
         return reg_map

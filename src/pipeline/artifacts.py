@@ -21,6 +21,7 @@ def export_artifacts(result: PipelineResult, output_dir: str | Path, base_name: 
         artifacts["ast.json"] = ASTPrinter.to_json(result.ast)
         artifacts["ast.dot"] = ASTPrinter.to_dot(result.ast)
     if result.symbol_table is not None:
+        artifacts["semantic.txt"] = "Semantic checks passed"
         artifacts["symbols.txt"] = result.symbol_table.format_tabular()
     if result.tac_raw is not None:
         artifacts["tac"] = result.tac_raw.to_string()
@@ -40,4 +41,6 @@ def export_artifacts(result: PipelineResult, output_dir: str | Path, base_name: 
             f"Standard Output:\n{execution.stdout}"
         )
     for suffix, content in artifacts.items():
-        (directory / f"{base_name}.{suffix}").write_text(content + "\n", encoding="utf-8")
+        (directory / f"{base_name}.{suffix}").write_text(
+            content + "\n", encoding="utf-8", newline="\n"
+        )

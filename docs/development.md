@@ -72,7 +72,7 @@ make install
    - 同步更新 `src/codegen/target_instr.py`、`src/codegen/code_generator.py` 与 `src/vm/virtual_machine.py`；
    - 涉及整数算术规则时统一复用 `src/common/arithmetic.py`，确保编译期常量折叠与运行期 VM 计算结果完全一致。
 6. **升级可视化工作台**：
-   - 仅在 `visualizer/`（`workbench.py`、`views.py`、`components.py`、`styles.css`）中修改，并在 `tests/test_visualizer.py` 中通过 Streamlit `AppTest` 补充交互断言。
+   - 按分层职责修改：`visualizer/adapters/`（纯 Python 分阶段数据适配，禁止导入 `streamlit`）负责把 `PipelineResult` 提取为展示模型；`visualizer/views/`（按前端/数据流/寄存器分配/后端诊断拆分的纯 UI 视图）、`components.py`、`workbench.py`、`styles.css` 负责渲染；并在 `tests/test_visualizer.py` 中补充适配层单测与 Streamlit `AppTest` 交互断言。
 7. **调整归档导出格式**：
    - 修改 `src/pipeline/artifacts.py`，运行 `tests/test_cli.py` 校验导出契约后，执行 `make artifacts` 统一更新 `submission_artifacts/`。
 
@@ -111,3 +111,7 @@ make install
 - **根目录整洁约定**：根目录仅保留标准包工程配置、容器编排文件、薄启动入口与原始课程任务书参考件；架构设计、运维说明、验收指南与阶段规划统一归档在 `docs/` 下。
 - **缓存零入库**：`.mypy_cache/`、`.ruff_cache/`、`__pycache__/`、虚拟环境及 Office 临时锁文件（`~$*.docx`）均由 `.gitignore` 与 `.dockerignore` 双重拦截，提交前使用 `git status` 与 `git diff --check` 复核。
 - **原子化提交与门禁先行**：每次提交聚焦单一明确的工程演进目标，且必须先在本地完整跑通 `make check` 六道质量门禁。
+
+## 本地复核
+
+Windows 下按 README 运行 setup.bat、test.bat、export.bat。测试入口自动发现 test_regression.py。使用固定种子 12014 生成 500 个有界循环，分别执行两条编译路径并核对独立预期。每个程序限 1000 步。修改统计时保留 汇编一致性用例（见 tests/test_regression.py 中 test_assembly）。CI 在 ubuntu-latest 和 windows-latest 的三个 Python 版本下运行并重新导出，检查已跟踪产物差异。远程结果需以 Actions 记录为准。

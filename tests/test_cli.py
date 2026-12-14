@@ -23,6 +23,15 @@ class TestCLI(unittest.TestCase):
             env=env,
         )
 
+    def test_unicode_path(self):
+        with tempfile.TemporaryDirectory(prefix="中文 路径") as folder:
+            path = Path(folder) / "演示 文件.mc"
+            path.write_bytes("int x=6;\r\nprint(x*7);".encode("utf-8-sig"))
+            result = self.run_cli(path, "--run", "-O", "--export-dir", folder)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("42", result.stdout)
+            self.assertTrue(path.read_bytes().startswith(b"\xef\xbb\xbf"))
+
     def test_export_creates_complete_artifacts(self):
         source = ROOT / "tests/correct/01_var_and_expr.mc"
         with tempfile.TemporaryDirectory() as directory:
@@ -43,7 +52,7 @@ class TestCLI(unittest.TestCase):
             for suffix in expected:
                 artifact = Path(directory) / f"{source.stem}{suffix}"
                 self.assertTrue(artifact.is_file(), suffix)
-            output = (Path(directory) / f"{source.stem}.result.txt").read_text()
+            output = (Path(directory) / f"{source.stem}.result.txt").read_text(encoding="utf-8")
             self.assertIn("18\n1\n0", output)
 
     def test_runtime_failure_exits_without_python_traceback(self):

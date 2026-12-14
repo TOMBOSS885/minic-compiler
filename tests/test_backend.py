@@ -152,6 +152,31 @@ class TestBackend(unittest.TestCase):
                 assert result.vm_result is not None
                 self.assertEqual(result.vm_result.stdout, str(-(number // 3)))
 
+    def test_short_circuit_and_or_skip_division_by_zero(self):
+        """验证 && 与 || 在开启或关闭优化时均按 C 语义短路跳过右侧除零求值。"""
+        from src.pipeline.runner import PipelineRunner
+
+        source = """
+        int x = 0;
+        bool f = (x != 0) && (10 / x > 1);
+        bool g = (x == 0) || (10 / x > 1);
+        int y = 2;
+        bool h = (y != 0) && (10 / y > 1);
+        bool k = (y == 0) || (10 / y == 5);
+        bool m = (y == 0) || (10 / y == 4);
+        print(f);
+        print(g);
+        print(h);
+        print(k);
+        print(m);
+        """
+        for optimize in (False, True):
+            with self.subTest(optimize=optimize):
+                result = PipelineRunner().run(source, optimize=optimize)
+                self.assertIsNone(result.failure)
+                assert result.vm_result is not None
+                self.assertEqual(result.vm_result.stdout, "0\n1\n1\n1\n0")
+
 
 if __name__ == "__main__":
     unittest.main()

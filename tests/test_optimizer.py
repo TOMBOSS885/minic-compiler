@@ -198,7 +198,7 @@ class TestOptimizer(unittest.TestCase):
         for bud in lt.block_use_def:
             self.assertTrue(set(bud.uses).isdisjoint(set(bud.defs)))
 
-        # 验证干扰图与图着色追踪：冲突边两端变量绝不分配同一物理寄存器
+        # 验证干扰图与图着色追踪：冲突边两端变量绝不分配同一虚拟寄存器
         ra = report.reg_alloc_trace
         self.assertIsNotNone(ra)
         assert ra is not None

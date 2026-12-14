@@ -3,6 +3,8 @@
 from dataclasses import dataclass, replace
 from typing import Any, List, Optional
 
+from src.common.errors import SourceLocation
+
 
 @dataclass
 class TargetInstruction:
@@ -10,6 +12,8 @@ class TargetInstruction:
     arg1: Optional[Any] = None
     arg2: Optional[Any] = None
     arg3: Optional[Any] = None
+
+    location: Optional[SourceLocation] = None
 
     def clone(self) -> "TargetInstruction":
         """返回目标汇编指令的值拷贝。"""
