@@ -58,7 +58,7 @@ def _combined_backend_stage(outputs: PipelineResult) -> tuple[str, str]:
     if cg.status == StageStatus.PASSED and vm.status == StageStatus.PASSED:
         asm_n = len(outputs.target_prog.instructions) if outputs.target_prog is not None else 0
         cyc_n = outputs.vm_result.cycles if outputs.vm_result is not None else 0
-        return StageStatus.PASSED.value, f"{asm_n} 条汇编 · {cyc_n} 周期"
+        return StageStatus.PASSED.value, f"{asm_n} 条汇编 · {cyc_n} 步"
     if cg.status == StageStatus.PASSED:
         return StageStatus.PENDING.value, cg.detail
     return StageStatus.PENDING.value, cg.detail or "等待前置阶段通过"
@@ -108,7 +108,7 @@ def extract_stage_cards(outputs: PipelineResult) -> list[StageCardView]:
 
 
 def _compute_baseline_cycles(outputs: PipelineResult) -> int | None:
-    """读取或安全回退计算未优化基线程序的虚拟机执行时钟周期。"""
+    """读取或安全回退计算未优化基线程序的虚拟机执行步数。"""
     opt_report: Any = outputs.opt_report
     reported_raw = getattr(outputs, "raw_vm_cycles", None)
     if isinstance(reported_raw, int):
@@ -126,7 +126,7 @@ def _compute_baseline_cycles(outputs: PipelineResult) -> int | None:
     ):
         try:
             raw_copy = copy.deepcopy(outputs.tac_raw)
-            raw_target = CodeGenerator(None).generate(raw_copy)
+            raw_target = CodeGenerator(None).generate(raw_copy, peephole=False)
             raw_exec = VirtualMachine().run(raw_target)
             if raw_exec.halted_normally:
                 return raw_exec.cycles

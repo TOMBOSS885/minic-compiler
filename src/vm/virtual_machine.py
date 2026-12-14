@@ -116,9 +116,14 @@ class VirtualMachine:
         if isinstance(val, int):
             return int(val), False
         s = str(val)
-        if s.isdigit() or (s.startswith("-") and s[1:].isdigit()):
+        if s.isdecimal() or (s.startswith("-") and s[1:].isdecimal()):
             return int(s), False
         # 布尔字面量在 IR 阶段已转为整数 0/1，因此 TRUE/False 等仍视作合法变量名。
+        if not isinstance(val, str) or not (
+            (s.isidentifier() or (s[0].isalpha() or s[0] == "_") and s.replace("_", "a").isalnum())
+            or (s.startswith("$") and s[1:].replace(":", "a").replace("_", "a").isalnum())
+        ):
+            raise RuntimeError(f"Invalid register {s!r}")
         if s not in reg_to_id:
             reg_to_id[s] = len(reg_to_id)
         return reg_to_id[s], True
@@ -162,8 +167,10 @@ class VirtualMachine:
         # 第一遍扫描：建立标号到指令计数的映射
         for idx, instr in enumerate(instructions):
             if instr.mnemonic == "LABEL":
-                if instr.arg1 is None or str(instr.arg1) == "":
-                    raise RuntimeError(f"LABEL instruction {idx} is missing a label name")
+                if not isinstance(instr.arg1, str) or not instr.arg1.isidentifier():
+                    raise RuntimeError(f"LABEL instruction {idx} has an invalid label name")
+                if str(instr.arg1) in label_to_pc:
+                    raise RuntimeError(f"Duplicate label {instr.arg1}")
                 label_to_pc[str(instr.arg1)] = idx
 
         # 第二遍扫描：校验操作数完整性并预解码为整数槽位字节码
@@ -176,6 +183,25 @@ class VirtualMachine:
                     f"Unknown target instruction mnemonic: {instr.mnemonic!r}"
                 ) from exc
 
+            # 按指令类别校验参数个数，避免缺失的源寄存器被解释成零。
+            count = (
+                3
+                if op_code in _BINARY_OPCODES or op_code == OP_CJMP
+                else 2
+                if op_code in _DEST_OPCODES
+                else 0
+                if op_code == OP_HALT
+                else 1
+            )
+            args = (instr.arg1, instr.arg2, instr.arg3)
+            if any(x is None or x == "" for x in args[:count]) or any(
+                x is not None for x in args[count:]
+            ):
+                raise RuntimeError(f"Invalid operands at instruction {idx}: {instr.mnemonic}")
+            if op_code in _DEST_OPCODES and (
+                not isinstance(instr.arg1, str) or instr.arg1.lstrip("-").isdigit()
+            ):
+                raise RuntimeError(f"Invalid register at instruction {idx}")
             dest_id = -1
             if op_code in _DEST_OPCODES:
                 if instr.arg1 is None or str(instr.arg1) == "":
@@ -183,8 +209,7 @@ class VirtualMachine:
                         f"{instr.mnemonic} instruction {idx} is missing a destination register"
                     )
                 s_dest = str(instr.arg1)
-                if s_dest not in reg_to_id:
-                    reg_to_id[s_dest] = len(reg_to_id)
+                self._parse_const_or_reg(s_dest, reg_to_id)
                 dest_id = reg_to_id[s_dest]
 
             a1_val, a1_is_reg = 0, False
@@ -192,8 +217,8 @@ class VirtualMachine:
             t_pc1, t_pc2 = -1, -1
 
             if op_code == OP_LOADI:
-                if instr.arg2 is None:
-                    raise RuntimeError(f"LOADI instruction {idx} is missing an immediate value")
+                if not isinstance(instr.arg2, (int, str)):
+                    raise RuntimeError(f"LOADI instruction {idx} has an invalid immediate value")
                 try:
                     a1_val = int(instr.arg2)
                 except (TypeError, ValueError) as exc:
@@ -248,6 +273,9 @@ class VirtualMachine:
 
     def run(self, program: TargetProgram) -> ExecutionResult:
         """执行目标程序并返回独立的结果快照，局部变量驱动主循环避免残留状态干扰。"""
+        self.output_buffer = []
+        self.registers = {}
+        self.cycles = 0
         decoded, id_to_reg, num_regs = self._compile_to_bytecode(program)
         regs: List[int] = [0] * max(num_regs, 1)
         output_lines: List[str] = []
@@ -300,15 +328,20 @@ class VirtualMachine:
                     pc += 1
                 else:
                     raise RuntimeError(f"Unknown target instruction opcode: {op}")
+        except RuntimeError as error:
+            setattr(error, "location", program.instructions[pc].location)
+            raise
         finally:
             self.cycles = cycles
             self.output_buffer = list(output_lines)
 
         if not halted and pc < n_instr and cycles >= max_cyc:
-            raise TimeoutError(
+            timeout = TimeoutError(
                 "Execution exceeded maximum instruction limit (infinite loop detected)"
             )
 
+            setattr(timeout, "location", program.instructions[pc].location)
+            raise timeout
         final_registers = {id_to_reg[i]: regs[i] for i in range(num_regs)}
         self.registers = dict(final_registers)
 

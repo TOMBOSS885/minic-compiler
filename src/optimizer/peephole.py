@@ -82,6 +82,7 @@ class PeepholeOptimizer:
                 if instr.op == TACOp.BINARY:
                     simplified = PeepholeOptimizer._simplify_binary(instr)
                     if simplified is not None:
+                        simplified.location = instr.location
                         new_instrs.append(simplified)
                         changed = True
                         i += 1

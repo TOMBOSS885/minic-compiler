@@ -46,6 +46,7 @@ class PipelineRunner:
         self, source_code: str, filename: str = "source.mc", optimize: bool = False
     ) -> PipelineResult:
         # 每次创建新结果，避免第二次编译失败后仍可执行上一次的目标代码。
+        source_code = source_code.removeprefix("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
         result = PipelineResult(source_code, filename, optimize)
 
         def lex() -> str:
@@ -105,7 +106,7 @@ class PipelineRunner:
                         )
                     )
             else:
-                result.target_prog = CodeGenerator(result.reg_map).generate(active)
+                result.target_prog = CodeGenerator(result.reg_map).generate(active, peephole=False)
             return f"生成 {len(result.target_prog.instructions)} 条目标指令"
 
         for stage, action in (
@@ -121,7 +122,7 @@ class PipelineRunner:
         return result
 
     def execute(self, result: PipelineResult) -> PipelineResult:
-        """仅执行通过编译的结果，并在优化模式下安全测算未优化基线时钟周期供对比。"""
+        """仅执行通过编译的结果，并在优化模式下安全测算未优化基线执行步数供对比。"""
         if result.failure is not None or result.target_prog is None:
             return result
 
@@ -149,8 +150,8 @@ class PipelineRunner:
                             result.opt_report.raw_cycles = baseline_res.cycles
 
             if result.raw_vm_cycles is not None and result.raw_vm_cycles > vm_res.cycles:
-                return f"执行 {vm_res.cycles} 个时钟周期（未优化基线 {result.raw_vm_cycles} 周期）"
-            return f"执行 {vm_res.cycles} 个时钟周期"
+                return f"执行 {vm_res.cycles} 步（未优化基线 {result.raw_vm_cycles} 步）"
+            return f"执行 {vm_res.cycles} 步"
 
         self._step(result, Stage.VM, run_vm)
         return result

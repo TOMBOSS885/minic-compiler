@@ -47,7 +47,7 @@ def show_execution(outputs: PipelineResult, source_code: str, filename: str, cat
     if exec_view.raw_tac_text is not None or exec_view.target_asm_text is not None:
         render_strip(
             "<strong>中间表示与目标汇编对照</strong>",
-            "对比三地址码精简与物理寄存器分配前后的目标指令序列",
+            "对比三地址码精简与虚拟寄存器分配前后的目标指令序列",
         )
         if exec_view.raw_tac_text is not None and exec_view.target_asm_text is not None:
             if exec_view.opt_tac_text is not None:
@@ -71,7 +71,7 @@ def show_execution(outputs: PipelineResult, source_code: str, filename: str, cat
                             st.caption("未优化目标汇编（虚拟寄存器直译）")
                             st.code(exec_view.raw_asm_text, language="assembly", line_numbers=True)
                         with b_col2:
-                            st.caption("优化后目标汇编（Kempe 物理寄存器分配 + 自移动消除）")
+                            st.caption("优化后目标汇编（Kempe 虚拟寄存器分配 + 自移动消除）")
                             st.code(
                                 exec_view.target_asm_text,
                                 language="assembly",
@@ -99,11 +99,11 @@ def show_execution(outputs: PipelineResult, source_code: str, filename: str, cat
             else:
                 st.info("程序已正常停机（HALT），本次运行未产生 print 标准输出。")
         with state_col:
-            st.caption("执行时钟周期与最终寄存器文件状态")
+            st.caption("执行步数与最终寄存器文件状态")
             delta_str = None
             if exec_view.saved_cycles is not None and exec_view.saved_cycles > 0:
-                delta_str = f"较未优化节省 {exec_view.saved_cycles} 周期"
-            st.metric("虚拟机执行时钟周期", exec_view.vm_cycles, delta=delta_str)
+                delta_str = f"较未优化节省 {exec_view.saved_cycles} 步"
+            st.metric("虚拟机执行步数", exec_view.vm_cycles, delta=delta_str)
             if exec_view.register_rows:
                 st.dataframe(exec_view.register_rows, width="stretch", hide_index=True)
             with st.expander("查看原始寄存器 JSON 快照"):

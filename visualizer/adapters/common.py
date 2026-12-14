@@ -65,5 +65,5 @@ def extract_raw_target_program(outputs: PipelineResult) -> TargetProgram | None:
     if isinstance(raw_prog, TargetProgram):
         return raw_prog
     if outputs.optimize and outputs.tac_raw is not None:
-        return CodeGenerator(None).generate(copy.deepcopy(outputs.tac_raw))
+        return CodeGenerator(None).generate(copy.deepcopy(outputs.tac_raw), peephole=False)
     return None

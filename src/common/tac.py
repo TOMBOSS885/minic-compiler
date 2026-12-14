@@ -4,6 +4,8 @@ from dataclasses import dataclass, replace
 from enum import Enum
 from typing import List, Optional, Set, Union
 
+from src.common.errors import SourceLocation
+
 # 字符串表示变量或标号，整数表示立即数；不把整数常量加入活跃变量集合。
 Operand = Union[str, int]
 
@@ -28,6 +30,8 @@ class TACInstruction:
     operator: Optional[str] = None  # 算术、关系及逻辑运算符
     label_true: Optional[str] = None
     label_false: Optional[str] = None
+
+    location: Optional[SourceLocation] = None
 
     def clone(self) -> "TACInstruction":
         """返回当前指令的值拷贝，确保各优化阶段不原地篡改上游指令。"""

@@ -15,7 +15,7 @@ from visualizer.adapters.dashboard import (
     extract_stage_cards,
 )
 
-# 与干扰图节点填色完全对齐的物理寄存器调色板
+# 与干扰图节点填色完全对齐的虚拟寄存器调色板
 REGISTER_PALETTE = ("#ff9999", "#99ccff", "#99ff99", "#ffcc99", "#cc99ff", "#ffff99")
 
 
@@ -155,7 +155,7 @@ def render_kpi_dashboard(outputs: PipelineResult, metrics: DashboardMetrics | No
     reg_cls = "kpi-sub"
     if m.num_vars is not None and m.num_regs is not None and m.reg_compression_pct is not None:
         reg_val = f"{m.num_vars} → {m.num_regs}"
-        reg_sub = f"虚拟变量→物理寄存器 (省 {m.reg_compression_pct:.1f}%)"
+        reg_sub = f"虚拟变量→虚拟寄存器 (省 {m.reg_compression_pct:.1f}%)"
         if m.reg_compression_pct > 0:
             reg_cls = "kpi-sub gain"
     elif m.num_vars is not None:
@@ -165,20 +165,20 @@ def render_kpi_dashboard(outputs: PipelineResult, metrics: DashboardMetrics | No
         reg_val = "—"
         reg_sub = "寄存器分配未执行"
 
-    # 6. VM 执行时钟周期
+    # 6. VM 执行步数
     vm_cls = "kpi-sub"
     if m.vm_cycles is not None:
         vm_val = f"{m.vm_cycles}"
         if m.saved_cycles is not None and m.cycle_reduction_pct is not None:
             if m.saved_cycles > 0:
-                vm_sub = f"较未优化省 {m.saved_cycles} 周期 (-{m.cycle_reduction_pct:.1f}%)"
+                vm_sub = f"较未优化省 {m.saved_cycles} 步 (-{m.cycle_reduction_pct:.1f}%)"
                 vm_cls = "kpi-sub gain"
             elif m.saved_cycles == 0:
-                vm_sub = f"与未优化基线同为 {m.raw_vm_cycles} 周期"
+                vm_sub = f"与未优化基线同为 {m.raw_vm_cycles} 步"
             else:
-                vm_sub = f"未优化基线 {m.raw_vm_cycles} 周期"
+                vm_sub = f"未优化基线 {m.raw_vm_cycles} 步"
         else:
-            vm_sub = "字节码虚拟机指令周期数"
+            vm_sub = "字节码虚拟机执行步数"
     else:
         vm_val = "—"
         vm_sub = "虚拟机尚未完成执行"
@@ -189,7 +189,7 @@ def render_kpi_dashboard(outputs: PipelineResult, metrics: DashboardMetrics | No
         ("CFG 基本块数", bb_val, bb_sub, "kpi-sub"),
         ("TAC 指令精简率", tac_val, tac_sub, tac_cls),
         ("寄存器压缩比", reg_val, reg_sub, reg_cls),
-        ("VM 执行时钟周期", vm_val, vm_sub, vm_cls),
+        ("VM 执行步数", vm_val, vm_sub, vm_cls),
     ]
     cards_html = "".join(
         '<div class="kpi-card">'
@@ -203,7 +203,7 @@ def render_kpi_dashboard(outputs: PipelineResult, metrics: DashboardMetrics | No
 
 
 def render_register_legend(reg_map: dict[str, str]) -> None:
-    """按物理寄存器分组渲染颜色图例卡片，直观展示变量活跃区间不重叠时的分时复用。"""
+    """按虚拟寄存器分组渲染颜色图例卡片，直观展示变量活跃区间不重叠时的分时复用。"""
     if not reg_map:
         return
     grouped: dict[str, list[str]] = {}

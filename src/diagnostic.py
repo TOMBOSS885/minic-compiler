@@ -1,5 +1,6 @@
 """错误诊断格式化：显示阶段、文件、行列、源码和指针，支持 ANSI 终端颜色。"""
 
+import unicodedata
 from typing import Optional
 
 from src.common.errors import CompilerError
@@ -28,6 +29,13 @@ class DiagnosticReporter:
         if isinstance(error, CompilerError):
             return DiagnosticReporter.report(error, source_code, filename, use_color)
         stage = "runtime" if isinstance(error, (RuntimeError, TimeoutError)) else "internal"
+        if getattr(error, "location", None):
+            return DiagnosticReporter.report(
+                CompilerError(str(error), getattr(error, "location"), stage),
+                source_code,
+                filename,
+                use_color,
+            )
         red = Colors.RED if use_color else ""
         reset = Colors.RESET if use_color else ""
         return f"{red}error[{stage}]{reset} in {filename}: {type(error).__name__}: {error}"
@@ -59,7 +67,13 @@ class DiagnosticReporter:
 
             # 以四个字符为制表宽度计算可视列，保证指针对齐
             prefix = line_content[: max(0, loc.column - 1)]
-            visual_col = len(prefix.expandtabs(4)) + 1
+            visual_col = (
+                sum(
+                    2 if unicodedata.east_asian_width(c) in "WF" else 1
+                    for c in prefix.expandtabs(4)
+                )
+                + 1
+            )
             pointer = " " * (visual_col - 1) + f"{red}{bold}^{reset}"
 
             bar_prefix = f"{blue}{' ' * pad} |{reset}"
