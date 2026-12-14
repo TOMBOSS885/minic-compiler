@@ -36,9 +36,6 @@ Thumbs.db
 docs/ppt_assets/
 scripts/build_defense_ppt.py
 
-# 个人课程设计报告含成员姓名与学号，由各成员单独提交，不进入公开仓库
-reports/
-
 # 本机环境变量、凭据与临时导出目录
 .env
 .env.*

@@ -28,6 +28,6 @@
 |超出 int64 的寄存器值导致界面表格渲染失败|visualizer/adapters/backend.py 十进制终值改为文本，views/backend.py 的 JSON 快照把超过 2^53 的值转为字符串|test_register_table_preserves_large_signed_integers|
 |超长连加触发 Python 递归上限|ast_nodes.BinaryExpr.left_chain 展开左结合链，语义分析、中间代码生成和 to_dict 改为循环处理；ast_printer 遇到深树改用显式栈，工作台超过 256 层只显示统计|test_long_left_chain_keeps_associativity_and_condition_value、test_long_expression_can_be_executed_and_exported、test_deep_tree_keeps_execution_and_diagnostics_available；550 项与 3000 项连加两种模式均输出正确|
 |同名程序切换模式后导出目录残留上次的可选产物|pipeline/artifacts.py 在未生成优化 TAC 或未执行时删除同名的 .opt.tac 与 .result.txt|test_export_replaces_only_the_same_programs_optional_output、test_compile_only_export_drops_previous_vm_result|
-|个人报告沿用旧分工与 85 项测试，且含成员姓名|报告按课堂展示分工改写（四人各 25%），数字同步到 111 项；reports/ 加入 .gitignore 并从公开仓库移除，由各成员单独提交|README 与验收记录不再链接报告目录|
+|个人报告沿用旧分工与 85 项测试|报告按课堂展示分工改写（四人各 25%），数字同步到 111 项；仓库版本去除成员姓名与文档作者属性，以成员 A～D 标注，正式提交时由本人填写|四份报告的全部 XML 部件均不含成员姓名，Word 打开后封面与分工表排版正常|
 
 括号嵌套极深时，递归下降解析仍受 Python 递归上限约束。
