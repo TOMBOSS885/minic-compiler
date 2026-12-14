@@ -77,6 +77,9 @@ def extract_ast_view(outputs: PipelineResult) -> ASTView | None:
     if outputs.ast is None:
         return None
     node_count, tree_depth = count_ast_nodes(outputs.ast)
+    # 深树的缩进文本会按深度平方增长，浏览器也难以展开这种图形。
+    if tree_depth > 256:
+        return ASTView(node_count, tree_depth, len(outputs.ast.statements))
     return ASTView(
         node_count=node_count,
         tree_depth=tree_depth,

@@ -21,7 +21,7 @@ from src.common.ast_nodes import (
     VarExpr,
     WhileStmt,
 )
-from src.common.tac import TACInstruction, TACOp, TACProgram
+from src.common.tac import Operand, TACInstruction, TACOp, TACProgram
 
 
 class IRGenerator(ASTVisitor):
@@ -146,19 +146,22 @@ class IRGenerator(ASTVisitor):
     def visit_binary(self, node: BinaryExpr) -> str:
         if node.op in ("&&", "||"):
             return self._emit_short_circuit(node)
-        left_res = node.left.accept(self)
-        right_res = node.right.accept(self)
-        temp = self.new_temp()
-        self.emit(
-            TACInstruction(
-                location=node.location,
-                op=TACOp.BINARY,
-                result=temp,
-                arg1=left_res,
-                arg2=right_res,
-                operator=node.op,
+        chain = node.left_chain()
+        left_res: Operand = chain[0].left.accept(self)
+        for part in chain:
+            right_res = part.right.accept(self)
+            temp = self.new_temp()
+            self.emit(
+                TACInstruction(
+                    location=part.location,
+                    op=TACOp.BINARY,
+                    result=temp,
+                    arg1=left_res,
+                    arg2=right_res,
+                    operator=part.op,
+                )
             )
-        )
+            left_res = temp
         return temp
 
     def _emit_short_circuit(self, node: BinaryExpr) -> str:

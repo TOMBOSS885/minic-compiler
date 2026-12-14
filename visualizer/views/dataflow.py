@@ -29,6 +29,12 @@ def show_cfg(
         show_blocked(Stage.OPTIMIZER, failure, source_code, filename)
         return
 
+    if outputs.opt_report and outputs.opt_report.joint_converged is False:
+        st.warning(
+            f"联合优化已达到 {outputs.opt_report.joint_rounds} 轮上限，尚未确认收敛。"
+            "下方推演只说明各次数据流分析的收敛情况。"
+        )
+
     labels = ["控制流图 (CFG)", "前向 · 到达定义", "后向 · 活跃变量与死代码消除"]
     if demo:
         labels.append("干扰图与寄存器")
@@ -169,14 +175,19 @@ def _render_eliminations(live: LivenessView, optimize: bool) -> None:
     st.markdown(
         f"**死代码消除**　共删除 {len(live.eliminated_instructions)} 条赋值，分 {len(batches)} 批"
     )
-    st.caption("各批次按删除时的基本块编号。每次删除都以活跃变量收敛后的集合为准。")
+    st.caption(
+        f"上方推演展示首次活跃分析的 {live.converged_iterations} 轮扫描。"
+        "下方每批只记录实际删除的赋值，基本块按当时的控制流图编号。"
+    )
+    sources = getattr(live.trace, "batch_sources", [])
     for i, batch in enumerate(batches, start=1):
+        source = f" · {html_lib.escape(sources[i - 1])}" if i <= len(sources) else ""
         items_html = "".join(
             f'<span class="dce-item">{html_lib.escape(item)}</span>' for item in batch
         )
         st.markdown(
             '<div class="dce-panel">'
-            f'<div class="dce-title">第 {i} 批 · {len(batch)} 条</div>'
+            f'<div class="dce-title">第 {i} 批 · {len(batch)} 条{source}</div>'
             f"{items_html}</div>",
             unsafe_allow_html=True,
         )

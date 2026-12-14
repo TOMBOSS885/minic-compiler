@@ -55,6 +55,20 @@ class TestCLI(unittest.TestCase):
             output = (Path(directory) / f"{source.stem}.result.txt").read_text(encoding="utf-8")
             self.assertIn("18\n1\n0", output)
 
+    def test_export_replaces_only_the_same_programs_optional_output(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "demo.mc"
+            other = root / "demo.extra.opt.tac"
+            other.write_text("keep", encoding="utf-8")
+            for number, options in ((42, ["-O"]), (23, [])):
+                source.write_text(f"print({number});", encoding="utf-8")
+                result = self.run_cli(source, *options, "--export-dir", root)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual((root / "demo.opt.tac").exists(), bool(options))
+                self.assertEqual((root / "demo.tac").read_text().strip(), f"print {number}")
+            self.assertEqual(other.read_text(), "keep")
+
     def test_runtime_failure_exits_without_python_traceback(self):
         result = self.run_cli(ROOT / "tests/error/err_14_runtime_div_zero.mc", "--run")
         self.assertEqual(result.returncode, 1)

@@ -16,6 +16,38 @@ from src.vm.virtual_machine import VirtualMachine
 
 
 class TestOptimizer(unittest.TestCase):
+    def test_joint_fixed_point_requires_an_unchanged_pass(self):
+        source = "int x=1;" + "if(x==1){x=1;}else{x=2;}" * 12 + "print(x);"
+        tac = self._compile_to_tac(source)
+        optimized, _, report = Optimizer().optimize(tac)
+        self.assertTrue(report.joint_converged)
+        self.assertGreater(report.joint_rounds, 10)
+        self.assertEqual(optimized.to_string(), "x = 1\nprint x")
+        self.assertEqual(Optimizer().optimize(optimized)[0].instructions, optimized.instructions)
+
+    def test_joint_iteration_budget_does_not_imply_convergence(self):
+        optimizer = Optimizer()
+        optimizer._MAX_EXTRA_ROUNDS = 1
+        tac = self._compile_to_tac("int x=1;" + "if(x==1)x=1;else x=2;" * 4 + "print(x);")
+        partial, _, report = optimizer.optimize(tac)
+        self.assertFalse(report.joint_converged)
+        self.assertEqual(report.joint_rounds, 1)
+        self.assertIn("达到轮数上限", report.pass_stats[3].detail)
+        self.assertIn("limit reached", report.summary())
+        self.assertGreater(
+            len(partial.instructions), len(Optimizer().optimize(partial)[0].instructions)
+        )
+        self.assertTrue(optimizer.optimize(self._compile_to_tac("print(1);"))[2].joint_converged)
+
+    def test_entry_reachability_removes_only_unreachable_cycles(self):
+        dead = self._compile_to_tac("if(false){while(true){print(99);}}print(1);")
+        self.assertEqual(Optimizer().optimize(dead)[0].to_string(), "print 1")
+        loop = self._compile_to_tac("while(true){print(1);}print(99);")
+        active = Optimizer().optimize(loop)[0].to_string()
+        self.assertIn("print 1", active)
+        self.assertIn("Jmp", active)
+        self.assertNotIn("print 99", active)
+
     def _compile_to_tac(self, source_code: str) -> TACProgram:
         tokens = Lexer(source_code).tokenize()
         ast = Parser(tokens, source_code).parse()

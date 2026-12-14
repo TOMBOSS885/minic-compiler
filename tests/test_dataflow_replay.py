@@ -16,6 +16,25 @@ CASES = Path(__file__).parent / "correct"
 
 
 class TestDataflowReplay(unittest.TestCase):
+    def test_deletion_totals_cover_initial_and_joint_phases(self):
+        for path in sorted(CASES.glob("*.mc")):
+            with self.subTest(case=path.name):
+                result = PipelineRunner().compile(path.read_text(encoding="utf-8"), optimize=True)
+                trace = result.opt_report.liveness_trace
+                self.assertEqual(trace.dce_rounds, len(trace.elimination_batches))
+                self.assertEqual(len(trace.batch_sources), trace.dce_rounds)
+                self.assertEqual(trace.converged_iterations, len(trace.iterations))
+                self.assertEqual(
+                    [item for batch in trace.elimination_batches for item in batch],
+                    trace.eliminated_instructions,
+                )
+                if path.stem.startswith("12_"):
+                    self.assertEqual(list(map(len, trace.elimination_batches)), [4, 2])
+                    self.assertIn("初次消除", trace.batch_sources[0])
+                    self.assertIn("联合迭代", trace.batch_sources[1])
+                if path.stem.startswith("03_"):
+                    self.assertEqual(trace.dce_rounds, 0)
+
     def test_round_sources_and_statement_boundaries_on_all_examples(self):
         for path in sorted(CASES.glob("*.mc")):
             for optimize in (False, True):

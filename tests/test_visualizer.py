@@ -50,6 +50,36 @@ class TestVisualizer(unittest.TestCase):
             if 'class="terminal"' in element.proto.body
         ]
 
+    def test_register_table_preserves_large_signed_integers(self):
+        app = self.open_app()
+        for value in (2**100, -(2**100)):
+            app.text_area[0].set_value(f"int x = {value}; print(x);").run()
+            self.assertFalse(app.exception)
+            rows = next(t.value for t in app.dataframe if "十进制终值" in t.value.columns)
+            self.assertIn(str(value), list(rows["十进制终值"]))
+            self.assertIn(hex(value), list(rows["十六进制"]))
+
+    def test_deep_tree_keeps_execution_and_diagnostics_available(self):
+        app = self.open_app()
+        app.text_area[0].set_value("print(" + "+".join(["1"] * 1100) + ");").run()
+        self.assertFalse(app.exception)
+        self.assertTrue(any("语法树过深" in info.value for info in app.info))
+        self.assertIn("1100", "".join(self.terminal_panels(app)))
+        app.text_area[0].set_value("print(1/0);").run()
+        self.assertFalse(app.exception)
+        self.assertTrue(any("虚拟机执行" in item.value for item in app.error))
+
+    def test_demo_identifies_which_pass_removed_each_batch(self):
+        app = self.open_app()
+        app.sidebar.toggle[0].set_value(True).run()
+        cases = app.sidebar.selectbox[0]
+        cases.set_value(next(label for label in cases.options if label.startswith("12_"))).run()
+        self.assertFalse(app.exception)
+        rendered = "\n".join(self.markdown_bodies(app))
+        self.assertIn("共删除 6 条赋值，分 2 批", rendered)
+        self.assertIn("第 1 批 · 4 条 · 初次消除阶段", rendered)
+        self.assertIn("第 2 批 · 2 条 · 联合迭代", rendered)
+
     def markdown_bodies(self, app):
         return [element.value for element in app.markdown]
 

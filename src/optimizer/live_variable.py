@@ -155,7 +155,5 @@ class LiveVariableAnalyzer:
 
         self.last_eliminated = eliminated
         if self.last_trace is not None:
-            self.last_trace.eliminated_instructions = list(eliminated)
-            self.last_trace.elimination_batches = [list(eliminated)] if eliminated else []
-            self.last_trace.dce_rounds = 1
+            self.last_trace.record_batch(eliminated, self.last_trace.converged_iterations)
         return TACProgram(optimized_instructions)

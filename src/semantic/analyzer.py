@@ -30,13 +30,19 @@ def constant(node: object) -> int | None:
         value = constant(node.operand)
         return None if value is None else eval_unary_op(node.op, value)
     if isinstance(node, BinaryExpr):
-        a, b = constant(node.left), constant(node.right)
-        if node.op == "&&" and 0 in (a, b):
-            return 0
-        if node.op == "||" and 1 in (a, b):
-            return 1
-        if a is not None and b is not None:
-            return eval_binary_op(node.op, a, b)
+        chain = node.left_chain()
+        value = constant(chain[0].left)
+        for part in chain:
+            right = constant(part.right)
+            if part.op == "&&" and 0 in (value, right):
+                value = 0
+            elif part.op == "||" and 1 in (value, right):
+                value = 1
+            elif value is not None and right is not None:
+                value = eval_binary_op(part.op, value, right)
+            else:
+                value = None
+        return value
     return None
 
 
@@ -194,7 +200,13 @@ class SemanticAnalyzer(ASTVisitor):
         node.expr.accept(self)
 
     def visit_binary(self, node: BinaryExpr) -> None:
-        node.left.accept(self)
+        chain = node.left_chain()
+        chain[0].left.accept(self)
+        for part in chain:
+            self._check_binary_right(part)
+
+    def _check_binary_right(self, node: BinaryExpr) -> None:
+        """左侧已完成类型推断，按短路可达性检查右侧并回填当前节点。"""
         live = self.reachable
         if node.op in ("&&", "||") and constant(node.left) == int(node.op == "||"):
             self.reachable = False

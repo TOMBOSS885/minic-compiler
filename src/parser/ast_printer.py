@@ -24,30 +24,48 @@ class ASTPrinter:
     @staticmethod
     def to_json(node: ASTNode) -> str:
         """将 AST 导出为带缩进的 JSON 文本。"""
-        return json.dumps(node.to_dict(), indent=2, ensure_ascii=False)
+        tree = node.to_dict()
+        try:
+            return json.dumps(tree, indent=2, ensure_ascii=False)
+        except RecursionError:
+            # 深树沿用相同字段，改用显式栈写紧凑 JSON，字符串转义仍交给标准库。
+            pieces: List[str] = []
+            pending: list[tuple[str, object] | str] = [("", tree)]
+            while pending:
+                event = pending.pop()
+                if isinstance(event, str):
+                    pieces.append(event)
+                    continue
+                prefix, item = event
+                pieces.append(prefix)
+                if isinstance(item, dict):
+                    pieces.append("{")
+                    pending.append("}")
+                    for index, (key, value) in reversed(list(enumerate(item.items()))):
+                        pending.append((("," if index else "") + json.dumps(key) + ":", value))
+                elif isinstance(item, list):
+                    pieces.append("[")
+                    pending.append("]")
+                    for index, value in reversed(list(enumerate(item))):
+                        pending.append(("," if index else "", value))
+                else:
+                    pieces.append(json.dumps(item, ensure_ascii=False))
+            return "".join(pieces)
 
     @staticmethod
     def to_text_tree(node: ASTNode) -> str:
         """使用树枝连接符和缩进显示 AST 的父子结构。"""
-        lines: List[str] = []
-
-        def build_tree(current: ASTNode, prefix: str = "", is_last: bool = True) -> None:
+        lines = [ASTPrinter._node_summary(node)]
+        pending = [(node, "", True)]
+        while pending:
+            current, prefix, is_last = pending.pop()
             branch = "└── " if is_last else "├── "
-            child_prefix = prefix + ("    " if is_last else "│   ")
-
-            label = ASTPrinter._node_summary(current)
-            lines.append(f"{prefix}{branch}{label}")
-
+            if current is not node:
+                lines.append(f"{prefix}{branch}{ASTPrinter._node_summary(current)}")
+                prefix += "    " if is_last else "│   "
             children = ASTPrinter._get_children(current)
-            for i, child in enumerate(children):
-                build_tree(child, child_prefix, i == len(children) - 1)
-
-        # 从根节点开始输出
-        label = ASTPrinter._node_summary(node)
-        lines.append(label)
-        children = ASTPrinter._get_children(node)
-        for i, child in enumerate(children):
-            build_tree(child, "", i == len(children) - 1)
+            for i in reversed(range(len(children))):
+                pending.append((children[i], prefix, i == len(children) - 1))
 
         return "\n".join(lines)
 
@@ -66,19 +84,23 @@ class ASTPrinter:
         def escape_label(label: str) -> str:
             return label.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
 
-        def visit(current: ASTNode) -> str:
-            nonlocal next_id
+        # 退出子树时再写父子边，保持原导出文件的顺序。
+        pending: list[tuple[ASTNode, str] | str] = [(node, "")]
+        while pending:
+            event = pending.pop()
+            if isinstance(event, str):
+                lines.append(event)
+                continue
+            current, parent = event
             node_id = f"n{next_id}"
             next_id += 1
             label = escape_label(ASTPrinter._node_summary(current))
             lines.append(f'    {node_id} [label="{label}"];')
 
-            for child in ASTPrinter._get_children(current):
-                child_id = visit(child)
-                lines.append(f"    {node_id} -> {child_id};")
-            return node_id
-
-        visit(node)
+            if parent:
+                pending.append(f"    {parent} -> {node_id};")
+            for child in reversed(ASTPrinter._get_children(current)):
+                pending.append((child, node_id))
         lines.append("}")
         return "\n".join(lines)
 

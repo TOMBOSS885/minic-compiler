@@ -170,15 +170,27 @@ class BinaryExpr(Expr):
         self.left = left
         self.right = right
 
+    def left_chain(self) -> List["BinaryExpr"]:
+        """按原结合顺序展开连续二元运算，遇到短路子树时交还给条件求值逻辑。"""
+        chain = [self]
+        while isinstance(left := chain[-1].left, BinaryExpr) and left.op not in ("&&", "||"):
+            chain.append(left)
+        chain.reverse()
+        return chain
+
     def to_dict(self) -> Dict[str, Any]:
-        return {
-            "node_type": "BinaryExpr",
-            "location": str(self.location),
-            "inferred_type": self.inferred_type,
-            "op": self.op,
-            "left": self.left.to_dict(),
-            "right": self.right.to_dict(),
-        }
+        chain = self.left_chain()
+        value = chain[0].left.to_dict()
+        for part in chain:
+            value = {
+                "node_type": "BinaryExpr",
+                "location": str(part.location),
+                "inferred_type": part.inferred_type,
+                "op": part.op,
+                "left": value,
+                "right": part.right.to_dict(),
+            }
+        return value
 
     def accept(self, visitor: "ASTVisitor") -> Any:
         return visitor.visit_binary(self)

@@ -152,6 +152,17 @@ class LivenessTrace:
     blocks: List[BlockTrace] = field(default_factory=list)
     # 每项对应一次有删除的扫描，块号属于当次扫描的 CFG。
     elimination_batches: List[List[str]] = field(default_factory=list)
+    batch_sources: List[str] = field(default_factory=list)
+
+    def record_batch(self, removed: List[str], scans: int, joint_round: int = 0) -> None:
+        """只累计实际删除批次，单次活跃分析扫描轮数仍属于当时的图。"""
+        if not removed:
+            return
+        phase = f"联合迭代第 {joint_round} 轮" if joint_round else "初次消除阶段"
+        self.batch_sources.append(f"{phase}，活跃分析扫描 {scans} 轮")
+        self.elimination_batches.append(list(removed))
+        self.eliminated_instructions.extend(removed)
+        self.dce_rounds = len(self.elimination_batches)
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)

@@ -3,6 +3,7 @@
 from typing import TYPE_CHECKING, List, Optional, Set
 
 from src.common.tac import Operand, TACInstruction, TACOp, TACProgram
+from src.optimizer.cfg import ControlFlowGraph
 
 if TYPE_CHECKING:
     from src.codegen.target_instr import TargetProgram
@@ -67,7 +68,13 @@ class PeepholeOptimizer:
     @staticmethod
     def optimize_tac(tac_prog: TACProgram) -> TACProgram:
         """对 TAC 应用代数简化、强度削弱、冗余跳转、无引用标号及不可达指令清理，返回全新指令列表。"""
-        instrs = [instr.clone() for instr in tac_prog.instructions]
+        # 跳转目标即使在循环内部互相引用，也可能从入口完全不可达。
+        # 后面的局部改写只消除顺序跳转，不会再产生新的不可达边。
+        if any(i.op in (TACOp.JMP, TACOp.CJMP) for i in tac_prog.instructions):
+            blocks = ControlFlowGraph.build(tac_prog).reachable_blocks()
+            instrs = [i for block in blocks for i in block.instructions]
+        else:
+            instrs = tac_prog.instructions
         changed = True
 
         while changed:
@@ -104,15 +111,6 @@ class PeepholeOptimizer:
                 ):
                     changed = True
                     i += 1
-                    continue
-
-                # 无条件跳转之后、下一个标号之前的指令不可能被执行到
-                if instr.op == TACOp.JMP:
-                    new_instrs.append(instr.clone())
-                    i += 1
-                    while i < n and instrs[i].op != TACOp.LABEL:
-                        changed = True
-                        i += 1
                     continue
 
                 new_instrs.append(instr.clone())

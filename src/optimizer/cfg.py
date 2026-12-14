@@ -123,6 +123,20 @@ class ControlFlowGraph:
 
         return cls(blocks)
 
+    def reachable_blocks(self) -> List[BasicBlock]:
+        """只从入口沿控制流边搜索，按原程序顺序返回可达块，保留隐式顺序边。"""
+        if not self.blocks:
+            return []
+        pending = [self.blocks[0].block_id]
+        visited: Set[int] = set()
+        while pending:
+            bid = pending.pop()
+            if bid in visited:
+                continue
+            visited.add(bid)
+            pending.extend(self.block_map[bid].successors - visited)
+        return [block for block in self.blocks if block.block_id in visited]
+
     def get_post_order(self) -> List[BasicBlock]:
         """返回基本块的后序遍历，供后向数据流分析使用。"""
         visited: Set[int] = set()
