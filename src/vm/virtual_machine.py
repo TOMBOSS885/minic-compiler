@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Tuple
 
 from src.codegen.target_instr import TargetProgram
 from src.common.arithmetic import trunc_div
+from src.common.limits import MAX_OUTPUT_BYTES, MAX_OUTPUT_LINES, check_int_range
 
 
 @dataclass
@@ -14,6 +15,7 @@ class ExecutionResult:
     registers: Dict[str, int]
     cycles: int
     halted_normally: bool
+    output_truncated: bool = False
 
 
 class Opcode(IntEnum):
@@ -279,6 +281,8 @@ class VirtualMachine:
         decoded, id_to_reg, num_regs = self._compile_to_bytecode(program)
         regs: List[int] = [0] * max(num_regs, 1)
         output_lines: List[str] = []
+        output_bytes = 0
+        output_truncated = False
         cycles = 0
 
         pc = 0
@@ -297,15 +301,17 @@ class VirtualMachine:
                     break
 
                 if op == OP_LOADI:
-                    regs[inst.dest] = inst.arg1_val
+                    regs[inst.dest] = check_int_range(inst.arg1_val)
                     pc += 1
                 elif op == OP_MOV:
-                    regs[inst.dest] = regs[inst.arg1_val] if inst.arg1_is_reg else inst.arg1_val
+                    regs[inst.dest] = check_int_range(
+                        regs[inst.arg1_val] if inst.arg1_is_reg else inst.arg1_val
+                    )
                     pc += 1
                 elif op in _BINARY_OPCODES:
                     v1 = regs[inst.arg1_val] if inst.arg1_is_reg else inst.arg1_val
                     v2 = regs[inst.arg2_val] if inst.arg2_is_reg else inst.arg2_val
-                    regs[inst.dest] = self._eval_binary_opcode(op, v1, v2)
+                    regs[inst.dest] = check_int_range(self._eval_binary_opcode(op, v1, v2))
                     pc += 1
                 elif op == OP_NOT:
                     v1 = regs[inst.arg1_val] if inst.arg1_is_reg else inst.arg1_val
@@ -313,7 +319,7 @@ class VirtualMachine:
                     pc += 1
                 elif op == OP_NEG:
                     v1 = regs[inst.arg1_val] if inst.arg1_is_reg else inst.arg1_val
-                    regs[inst.dest] = -v1
+                    regs[inst.dest] = check_int_range(-v1)
                     pc += 1
                 elif op == OP_CJMP:
                     cond_val = regs[inst.arg1_val] if inst.arg1_is_reg else inst.arg1_val
@@ -324,12 +330,26 @@ class VirtualMachine:
                     pc += 1
                 elif op == OP_PRINT:
                     val = regs[inst.arg1_val] if inst.arg1_is_reg else inst.arg1_val
-                    output_lines.append(str(val))
+                    if not output_truncated:
+                        text = str(val)
+                        if (
+                            len(output_lines) >= MAX_OUTPUT_LINES
+                            or output_bytes + len(text) + 1 > MAX_OUTPUT_BYTES
+                        ):
+                            output_truncated = True
+                            output_lines.append(
+                                f"[output truncated: exceeded {MAX_OUTPUT_LINES} lines / "
+                                f"{MAX_OUTPUT_BYTES} bytes limit]"
+                            )
+                        else:
+                            output_lines.append(text)
+                            output_bytes += len(text) + 1
                     pc += 1
                 else:
                     raise RuntimeError(f"Unknown target instruction opcode: {op}")
         except RuntimeError as error:
             setattr(error, "location", program.instructions[pc].location)
+            setattr(error, "partial_stdout", "\n".join(output_lines))
             raise
         finally:
             self.cycles = cycles
@@ -341,6 +361,7 @@ class VirtualMachine:
             )
 
             setattr(timeout, "location", program.instructions[pc].location)
+            setattr(timeout, "partial_stdout", "\n".join(output_lines))
             raise timeout
         final_registers = {id_to_reg[i]: regs[i] for i in range(num_regs)}
         self.registers = dict(final_registers)
@@ -350,4 +371,5 @@ class VirtualMachine:
             registers=final_registers,
             cycles=cycles,
             halted_normally=halted,
+            output_truncated=output_truncated,
         )

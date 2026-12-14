@@ -2,17 +2,12 @@
 
 from __future__ import annotations
 
-import copy
 from dataclasses import dataclass, field
 from typing import Any
 
-from src.optimizer.cfg import ControlFlowGraph
-from src.optimizer.live_variable import LiveVariableAnalyzer
-from src.optimizer.peephole import PeepholeOptimizer
-from src.optimizer.reaching_def import ReachingDefinitionsAnalyzer
 from src.optimizer.reg_allocator import GraphColoringAllocator, InterferenceGraph
 from src.pipeline.models import PipelineResult
-from visualizer.adapters.common import extract_raw_target_program, format_set_display
+from visualizer.adapters.common import format_set_display
 
 
 @dataclass
@@ -172,78 +167,5 @@ def _extract_pass_contributions(
             )
         return rows
 
-    if outputs.tac_raw is None or not outputs.optimize:
-        return []
-
-    raw_tac = copy.deepcopy(outputs.tac_raw)
-    c0 = len(raw_tac.instructions)
-    tac1 = PeepholeOptimizer.optimize_tac(raw_tac)
-    c1 = len(tac1.instructions)
-    tac2 = ReachingDefinitionsAnalyzer(ControlFlowGraph.build(tac1)).optimize_constant_propagation()
-    c2 = len(tac2.instructions)
-    tac3 = LiveVariableAnalyzer(ControlFlowGraph.build(tac2)).eliminate_dead_code()
-    while True:
-        nxt = LiveVariableAnalyzer(ControlFlowGraph.build(tac3)).eliminate_dead_code()
-        if len(nxt.instructions) >= len(tac3.instructions):
-            break
-        tac3 = nxt
-    c3 = len(tac3.instructions)
-    tac4 = PeepholeOptimizer.optimize_tac(tac3)
-    c4 = len(tac4.instructions)
-    num_regs = len(set(reg_map.values())) if reg_map else 0
-
-    def fmt_delta(before: int, after: int, unit: str = "条") -> str:
-        diff = after - before
-        return f"{diff:+d} {unit}" if diff != 0 else "结构改写 / 无增减"
-
-    rows = [
-        PassContributionRow(
-            stage_name="1. 代数化简与强度削弱 (Peephole)",
-            before_count=c0,
-            after_count=c1,
-            delta_text=fmt_delta(c0, c1),
-            detail="消除恒等运算（如 x+0, x*1）并削弱乘幂运算强度",
-        ),
-        PassContributionRow(
-            stage_name="2. 到达定义与常量传播折叠 (Reaching Defs)",
-            before_count=c1,
-            after_count=c2,
-            delta_text=fmt_delta(c1, c2),
-            detail="基于前向不动点传播唯一确定常量并编译期折叠算术/关系表达式",
-        ),
-        PassContributionRow(
-            stage_name="3. 活跃变量与链式死代码消除 (Live Vars + DCE)",
-            before_count=c2,
-            after_count=c3,
-            delta_text=fmt_delta(c2, c3),
-            detail="基于后向不动点多轮迭代剔除出口不活跃的无副作用死赋值链",
-        ),
-        PassContributionRow(
-            stage_name="4. 二次局部冗余清理 (Post-DCE Peephole)",
-            before_count=c3,
-            after_count=c4,
-            delta_text=fmt_delta(c3, c4),
-            detail="清理死代码删除后暴露的相邻冗余跳转与多余拷贝",
-        ),
-        PassContributionRow(
-            stage_name="5. 干扰图构造与 Kempe 图着色分配",
-            before_count=num_vars,
-            after_count=num_regs,
-            delta_text=f"{num_vars} 变量 → {num_regs} 寄存器",
-            detail="按活跃冲突边构建干扰图，分时复用虚拟寄存器 R0..Rk",
-        ),
-    ]
-    if outputs.target_prog is not None:
-        raw_asm = extract_raw_target_program(outputs)
-        before_asm = len(raw_asm.instructions) if raw_asm is not None else c4
-        after_asm = len(outputs.target_prog.instructions)
-        rows.append(
-            PassContributionRow(
-                stage_name="6. 目标汇编生成与后端自移动消除",
-                before_count=before_asm,
-                after_count=after_asm,
-                delta_text=fmt_delta(before_asm, after_asm),
-                detail="映射目标机器指令集并消除 MOV Ri, Ri 等寄存器自拷贝",
-            )
-        )
-    return rows
+    # A1：pass_stats 是唯一事实源；缺失时返回空，不在适配层重跑优化器。
+    return []

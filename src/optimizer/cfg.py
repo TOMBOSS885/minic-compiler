@@ -124,23 +124,27 @@ class ControlFlowGraph:
         return cls(blocks)
 
     def get_post_order(self) -> List[BasicBlock]:
-        """返回基本块的后序遍历，供后向数据流分析使用。"""
+        """返回基本块的后序遍历（迭代 DFS，深 CFG 不爆栈），供后向数据流分析使用。"""
         visited: Set[int] = set()
         order: List[BasicBlock] = []
-
-        def dfs(bid: int) -> None:
-            visited.add(bid)
-            if bid in self.block_map:
-                for succ in sorted(self.block_map[bid].successors):
-                    if succ not in visited:
-                        dfs(succ)
-                order.append(self.block_map[bid])
-
-        if self.blocks:
-            dfs(self.blocks[0].block_id)
-            for b in self.blocks:
-                if b.block_id not in visited:
-                    dfs(b.block_id)
+        starts = [self.blocks[0].block_id] if self.blocks else []
+        starts += [b.block_id for b in self.blocks]
+        for start in starts:
+            if start in visited or start not in self.block_map:
+                continue
+            stack: List[tuple[int, bool]] = [(start, False)]
+            while stack:
+                bid, expanded = stack.pop()
+                if expanded:
+                    order.append(self.block_map[bid])
+                    continue
+                if bid in visited:
+                    continue
+                visited.add(bid)
+                stack.append((bid, True))
+                for succ in sorted(self.block_map[bid].successors, reverse=True):
+                    if succ not in visited and succ in self.block_map:
+                        stack.append((succ, False))
         return order
 
     def get_rpo(self) -> List[BasicBlock]:

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import streamlit as st
 
+from src.common.limits import MAX_SOURCE_CHARS
 from src.pipeline.runner import PipelineRunner
 from visualizer.adapters import extract_dashboard_metrics
 from visualizer.cases import PROJECT_ROOT, discover_cases
@@ -76,14 +77,27 @@ def main() -> None:
             "MiniC 源代码编辑器",
             value=selected_case["source"],
             height=265,
+            max_chars=MAX_SOURCE_CHARS,
             key=f"source_{category}_{case_stem}",
         )
 
-    outputs = PipelineRunner().run(
-        source_code,
-        Path(selected_case["path"]).name,
-        enable_opt,
-    )
+    # 按源码哈希缓存同一会话的流水线结果，避免每次 rerun 同步重跑；
+    # 输入已由 max_chars 与流水线限额双重封顶，单次运行有界。
+    import hashlib
+
+    cache_key = hashlib.sha256(
+        f"{enable_opt}\0{selected_case['path']}\0{source_code}".encode()
+    ).hexdigest()
+    cache = st.session_state.setdefault("_pipeline_cache", {})
+    if cache_key not in cache:
+        if len(cache) >= 8:
+            cache.pop(next(iter(cache)))
+        cache[cache_key] = PipelineRunner().run(
+            source_code,
+            Path(selected_case["path"]).name,
+            enable_opt,
+        )
+    outputs = cache[cache_key]
     metrics = extract_dashboard_metrics(outputs)
     failure = outputs.failure
 

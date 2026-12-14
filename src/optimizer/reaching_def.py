@@ -88,7 +88,8 @@ class ReachingDefinitionsAnalyzer:
         kill_bb: Dict[int, Set[int]] = {}
 
         for bb in self.cfg.blocks:
-            gen: Set[int] = set()
+            # 每变量只保留块内最后一个定义，避免反复做大集合差集（二次项）。
+            gen_by_var: Dict[str, int] = {}
             defined_vars_in_block: Set[str] = set()
 
             for instr_idx in range(len(bb.instructions)):
@@ -96,8 +97,8 @@ class ReachingDefinitionsAnalyzer:
                 if did is not None:
                     var = self.definitions[did].variable
                     defined_vars_in_block.add(var)
-                    same_var_defs = self.var_to_defs.get(var, set())
-                    gen = (gen - same_var_defs) | {did}
+                    gen_by_var[var] = did
+            gen: Set[int] = set(gen_by_var.values())
 
             all_killed: Set[int] = set()
             for var in defined_vars_in_block:
@@ -190,24 +191,26 @@ class ReachingDefinitionsAnalyzer:
         rewritten_count = 0
 
         for bb in self.cfg.blocks:
-            current_in = set(in_bb[bb.block_id])
+            # 按变量索引到达定义，块内更新 O(1)，不再每条指令拷贝整个集合。
+            current_by_var: Dict[str, Set[int]] = {}
+            for did in in_bb[bb.block_id]:
+                current_by_var.setdefault(self.definitions[did].variable, set()).add(did)
 
             for instr_idx, orig_instr in enumerate(bb.instructions):
                 new_instr = self._rewrite_instruction(
                     orig_instr,
                     (bb.block_id, instr_idx),
-                    current_in,
+                    current_by_var,
                     effective_consts,
                 )
                 if str(new_instr) != str(orig_instr) or new_instr.op != orig_instr.op:
                     rewritten_count += 1
 
                 # 更新块内语句级到达定义集合，使同一块后续指令继续受益于折叠结果
-                did = self.instr_to_def_id.get((bb.block_id, instr_idx))
-                if did is not None:
-                    var = self.definitions[did].variable
-                    same_var_defs = self.var_to_defs.get(var, set())
-                    current_in = (current_in - same_var_defs) | {did}
+                def_id = self.instr_to_def_id.get((bb.block_id, instr_idx))
+                if def_id is not None:
+                    var = self.definitions[def_id].variable
+                    current_by_var[var] = {def_id}
 
                 new_instr.location = orig_instr.location
                 new_instructions.append(new_instr)
@@ -219,7 +222,7 @@ class ReachingDefinitionsAnalyzer:
         self,
         instr: TACInstruction,
         pos: InstrPosition,
-        reaching_defs: Set[int],
+        reaching_by_var: Dict[str, Set[int]],
         effective_consts: Dict[int, Optional[int]],
     ) -> TACInstruction:
         """在不修改原指令的前提下，对单条指令执行常量替换与常量折叠。"""
@@ -227,7 +230,7 @@ class ReachingDefinitionsAnalyzer:
 
         if instr.op == TACOp.ASSIGN_VAR:
             if isinstance(instr.arg1, str):
-                cval = self._find_single_constant_def(instr.arg1, reaching_defs, effective_consts)
+                cval = self._find_single_constant_def(instr.arg1, reaching_by_var, effective_consts)
                 if cval is not None:
                     if did is not None:
                         effective_consts[did] = cval
@@ -238,11 +241,11 @@ class ReachingDefinitionsAnalyzer:
             arg1: Optional[Operand] = instr.arg1
             arg2: Optional[Operand] = instr.arg2
             if isinstance(arg1, str):
-                c1 = self._find_single_constant_def(arg1, reaching_defs, effective_consts)
+                c1 = self._find_single_constant_def(arg1, reaching_by_var, effective_consts)
                 if c1 is not None:
                     arg1 = c1
             if isinstance(arg2, str):
-                c2 = self._find_single_constant_def(arg2, reaching_defs, effective_consts)
+                c2 = self._find_single_constant_def(arg2, reaching_by_var, effective_consts)
                 if c2 is not None:
                     arg2 = c2
 
@@ -264,7 +267,7 @@ class ReachingDefinitionsAnalyzer:
         if instr.op == TACOp.UNARY:
             operand: Optional[Operand] = instr.arg1
             if isinstance(operand, str):
-                cval = self._find_single_constant_def(operand, reaching_defs, effective_consts)
+                cval = self._find_single_constant_def(operand, reaching_by_var, effective_consts)
                 if cval is not None:
                     operand = cval
             if isinstance(operand, int) and instr.operator is not None:
@@ -285,15 +288,12 @@ class ReachingDefinitionsAnalyzer:
     def _find_single_constant_def(
         self,
         var: str,
-        reaching_defs: Set[int],
+        reaching_by_var: Dict[str, Set[int]],
         effective_consts: Dict[int, Optional[int]],
     ) -> Optional[int]:
         """当且仅当变量的所有可达定义点均为同一确定常量时，返回该常量值。"""
-        matching_ids = [
-            d
-            for d in reaching_defs
-            if d in self.definitions and self.definitions[d].variable == var
-        ]
+        # 用 var_to_defs 索引求交，避免对每条指令扫描全部到达定义（超线性主因）。
+        matching_ids = list(reaching_by_var.get(var, set()))
         if not matching_ids:
             return None
         vals = [effective_consts.get(d) for d in matching_ids]

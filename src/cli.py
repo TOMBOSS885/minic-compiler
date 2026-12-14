@@ -15,6 +15,11 @@ def execute_for_cli(compiler: MiniCCompiler) -> tuple[bool, Optional[str]]:
     try:
         return True, compiler.execute()
     except (RuntimeError, TimeoutError, ValueError) as error:
+        partial = getattr(error, "partial_stdout", "") or getattr(
+            compiler.result, "partial_stdout", ""
+        )
+        if partial:
+            print(partial)
         print(
             DiagnosticReporter.report_exception(error, compiler.source_code, compiler.filename),
             file=sys.stderr,

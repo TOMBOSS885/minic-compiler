@@ -38,6 +38,9 @@ COPY tests ./tests
 RUN pip install --no-deps -e . -i https://pypi.tuna.tsinghua.edu.cn/simple || \
     pip install --no-deps -e .
 
+RUN useradd --create-home --uid 10001 minic && chown -R minic:minic /app
+USER minic
+
 EXPOSE 8501
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \

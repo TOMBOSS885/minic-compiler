@@ -2,6 +2,8 @@
 
 from typing import Optional
 
+from src.common.limits import int_in_range
+
 ARITHMETIC_OPS = frozenset({"+", "-", "*", "/"})
 RELATIONAL_OPS = frozenset({"<", "<=", ">", ">="})
 EQUALITY_OPS = frozenset({"==", "!="})
@@ -19,12 +21,13 @@ def trunc_div(left: int, right: int) -> int:
 
 def eval_binary_op(op: str, left: int, right: int) -> Optional[int]:
     """按 MiniC 语义求值二元整数或布尔常量表达式；除零或未知算符返回 None。"""
-    if op == "+":
-        return left + right
-    if op == "-":
-        return left - right
-    if op == "*":
-        return left * right
+    if op in ("+", "-", "*"):
+        # 先估位长再运算，避免折叠阶段构造天文数字；超限返回 None，
+        # 保留指令到运行期由 VM 报带位置的溢出错误。
+        if op == "*" and left.bit_length() + right.bit_length() > 8192:
+            return None
+        result = left + right if op == "+" else left - right if op == "-" else left * right
+        return result if int_in_range(result) else None
     if op == "/":
         if right == 0:
             return None
@@ -51,7 +54,7 @@ def eval_binary_op(op: str, left: int, right: int) -> Optional[int]:
 def eval_unary_op(op: str, operand: int) -> Optional[int]:
     """按 MiniC 语义求值一元常量表达式；未知算符返回 None。"""
     if op == "-":
-        return -operand
+        return -operand if int_in_range(operand) else None
     if op == "!":
         return 0 if operand != 0 else 1
     return None

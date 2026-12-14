@@ -42,3 +42,6 @@ scripts/build_defense_ppt.py
 .aws
 tmp/
 .tmp/
+
+minic-out/
+.streamlit/

@@ -19,6 +19,7 @@ from src.common.ast_nodes import (
     WhileStmt,
 )
 from src.common.errors import SourceLocation, SyntaxError
+from src.common.limits import MAX_NESTING_DEPTH
 from src.common.token import Token, TokenType
 
 
@@ -27,6 +28,8 @@ class Parser:
         self.tokens = tokens
         self.source_code = source_code
         self.pos = 0
+        self._stmt_depth = 0
+        self._expr_depth = 0
         self.previous_token: Optional[Token] = None
 
     def _peek(self, offset: int = 0) -> Token:
@@ -102,6 +105,18 @@ class Parser:
 
     # 语句解析
     def _parse_statement(self, declarations: bool = True) -> Optional[Stmt]:
+        self._stmt_depth += 1
+        try:
+            if self._stmt_depth > MAX_NESTING_DEPTH:
+                raise SyntaxError(
+                    f"Statement nesting too deep (limit {MAX_NESTING_DEPTH})",
+                    location=self._peek().location,
+                )
+            return self._parse_statement_inner(declarations)
+        finally:
+            self._stmt_depth -= 1
+
+    def _parse_statement_inner(self, declarations: bool = True) -> Optional[Stmt]:
         tok = self._peek()
 
         # 变量声明：以 int 或 bool 开头
@@ -199,16 +214,24 @@ class Parser:
 
     def _parse_print(self) -> PrintStmt:
         print_tok = self._consume(TokenType.KEYWORD_PRINT, "Expected 'print'")
-        has_paren = self._match(TokenType.LPAREN)
+        self._consume(TokenType.LPAREN, "Expected '(' after 'print'")
         expr = self._parse_expression()
-        if has_paren:
-            self._consume(TokenType.RPAREN, "Expected ')' after print expression")
+        self._consume(TokenType.RPAREN, "Expected ')' after print expression")
         self._consume_semicolon("Expected ';' after print statement")
         return PrintStmt(expr, print_tok.location)
 
     # 表达式解析：从低优先级逐层调用高优先级规则
     def _parse_expression(self) -> Expr:
-        return self._parse_logical_or()
+        self._expr_depth += 1
+        try:
+            if self._expr_depth > MAX_NESTING_DEPTH:
+                raise SyntaxError(
+                    f"Expression nesting too deep (limit {MAX_NESTING_DEPTH})",
+                    location=self._peek().location,
+                )
+            return self._parse_logical_or()
+        finally:
+            self._expr_depth -= 1
 
     def _parse_logical_or(self) -> Expr:
         expr = self._parse_logical_and()
@@ -272,7 +295,16 @@ class Parser:
     def _parse_unary(self) -> Expr:
         if self._check(TokenType.NOT) or self._check(TokenType.MINUS):
             op_tok = self._advance()
-            operand = self._parse_unary()
+            self._expr_depth += 1
+            try:
+                if self._expr_depth > MAX_NESTING_DEPTH:
+                    raise SyntaxError(
+                        f"Expression nesting too deep (limit {MAX_NESTING_DEPTH})",
+                        location=op_tok.location,
+                    )
+                operand = self._parse_unary()
+            finally:
+                self._expr_depth -= 1
             return UnaryExpr(op_tok.value, operand, op_tok.location)
         return self._parse_primary()
 

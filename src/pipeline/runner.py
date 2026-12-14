@@ -3,6 +3,8 @@
 from collections.abc import Callable
 
 from src.codegen.code_generator import CodeGenerator
+from src.common.errors import CompilerError
+from src.common.limits import MAX_SOURCE_CHARS
 from src.ir.ir_generator import IRGenerator
 from src.lexer.lexer import Lexer
 from src.optimizer.cfg import ControlFlowGraph
@@ -48,6 +50,14 @@ class PipelineRunner:
         # 每次创建新结果，避免第二次编译失败后仍可执行上一次的目标代码。
         source_code = source_code.removeprefix("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
         result = PipelineResult(source_code, filename, optimize)
+        if len(source_code) > MAX_SOURCE_CHARS:
+            error = CompilerError(
+                f"Source too large ({len(source_code)} chars, limit {MAX_SOURCE_CHARS})",
+                stage="Lexer",
+            )
+            result.failure = PipelineFailure(Stage.LEXER, error)
+            result.stages[Stage.LEXER] = StageResult(StageStatus.FAILED, str(error))
+            return result
 
         def lex() -> str:
             result.tokens = Lexer(source_code).tokenize()
@@ -153,7 +163,8 @@ class PipelineRunner:
                 return f"执行 {vm_res.cycles} 步（未优化基线 {result.raw_vm_cycles} 步）"
             return f"执行 {vm_res.cycles} 步"
 
-        self._step(result, Stage.VM, run_vm)
+        if not self._step(result, Stage.VM, run_vm) and result.failure is not None:
+            result.partial_stdout = getattr(result.failure.error, "partial_stdout", "") or ""
         return result
 
     def run(

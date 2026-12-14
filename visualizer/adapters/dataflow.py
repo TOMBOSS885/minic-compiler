@@ -9,8 +9,6 @@ from typing import Any
 from src.common.tac import TACOp, TACProgram
 from src.optimizer.cfg import ControlFlowGraph
 from src.optimizer.live_variable import LiveVariableAnalyzer
-from src.optimizer.peephole import PeepholeOptimizer
-from src.optimizer.reaching_def import ReachingDefinitionsAnalyzer
 from src.pipeline.models import PipelineResult
 from visualizer.adapters.common import def_sort_key, extract_raw_cfg, format_set_display
 
@@ -180,9 +178,9 @@ def extract_reaching_def_view(outputs: PipelineResult) -> ReachingDefView | None
         return _populate_reaching_tables(_adapt_reaching_trace(trace, outputs))
 
     # 在副本上构建前向分析所需的控制流图，绝不污染原始中间代码
+    # A1：优化模式下 trace 为唯一事实源；无 trace 时只对原始 TAC 做教学投影，
+    # 不重跑窥孔/常量传播等优化 Pass。
     working_tac = copy.deepcopy(outputs.tac_raw)
-    if outputs.optimize:
-        working_tac = PeepholeOptimizer.optimize_tac(working_tac)
     cfg = ControlFlowGraph.build(working_tac)
     return _populate_reaching_tables(_compute_reaching_fallback(cfg))
 
@@ -378,10 +376,6 @@ def extract_liveness_view(outputs: PipelineResult) -> LivenessView | None:
         return _populate_liveness_tables(_adapt_liveness_trace(trace, outputs))
 
     working_tac = copy.deepcopy(outputs.tac_raw)
-    if outputs.optimize:
-        tac_peep = PeepholeOptimizer.optimize_tac(working_tac)
-        cfg1 = ControlFlowGraph.build(tac_peep)
-        working_tac = ReachingDefinitionsAnalyzer(cfg1).optimize_constant_propagation()
     cfg_live = ControlFlowGraph.build(working_tac)
     return _populate_liveness_tables(
         _compute_liveness_fallback(cfg_live, working_tac, outputs.optimize)

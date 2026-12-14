@@ -1,3 +1,5 @@
+> **状态：superseded（历史规划文档）**。实现口径以 `docs/architecture.md` 与代码为准：寄存器分配为不限量虚拟寄存器图着色演示，无物理寄存器、无 spill。
+
 # MiniC 编译器工程计划书：分层实施与智能体协同路线
 
 ## 一、项目定位与目标
@@ -56,7 +58,7 @@
 | **Layer 2** | **Step 2.1** | **CFG 控制流图构造**：实现 Leader 首指令划分基本块，构建前驱/后继边，支持导出 Graphviz `.dot` 与 Mermaid 格式 | 导出 CFG 并验证块间控制转移 | `feat(opt): implement basic block partitioning and CFG generation` |
 | | **Step 2.2** | **到达定义分析与常量传播**：实现 $gen/kill$ 集合计算与前向不动点迭代，驱动常量折叠与常量传播优化 | 对比优化前后常数求值效果 | `feat(opt): implement reaching definitions analysis and constant propagation` |
 | | **Step 2.3** | **活跃变量分析与死代码消除**：实现 $use/def$ 集合计算与后向不动点迭代，驱动无用变量赋值语句剔除（死代码消除） | 验证死代码被成功清除 | `feat(opt): implement live variable analysis and dead code elimination` |
-| | **Step 2.4** | **干扰图与图着色寄存器分配**：基于变量生命周期构建干扰图，应用 Kempe 启发式 $K$-着色算法将虚拟寄存器映射为物理寄存器 | 打印寄存器压缩效果报告 | `feat(opt): implement interference graph and graph coloring register allocation` |
+| | **Step 2.4** | **干扰图与图着色寄存器分配**：基于变量生命周期构建干扰图，应用 Kempe 启发式 $K$-着色算法将虚拟变量映射为虚拟寄存器 | 打印寄存器压缩效果报告 | `feat(opt): implement interference graph and graph coloring register allocation` |
 | | **Step 2.5** | **语言实用扩展 (Print 原语)**：引入 `print(expr)` 原语支持，使程序可直接在控制台输出斐波那契、累加等算法结果 | 运行阶乘与斐波那契算法验证 | `feat(lang): add print primitive and algorithm benchmark suite` |
 | **Layer 3** | **Step 3.1** | **现代源码诊断系统**：美化错误输出，带彩色行号、源码上下文预览与下划线指示器 | 故意输入错误语法观察报错 | `feat(diagnostic): implement rust-style source code diagnostics` |
 | | **Step 3.2** | **CLI 与交互式工作台**：实现完整的命令行选项（`--emit-ast`, `--emit-tac`, `--opt`, `--run`），并提供轻量交互展示 | 命令行全参数调用验证 | `feat(ui): implement multi-stage CLI compilation explorer` |

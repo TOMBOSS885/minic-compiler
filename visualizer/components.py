@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import html as html_lib
-import re
 
 import streamlit as st
 
@@ -25,34 +24,16 @@ def diagnostic_text(error: Exception, source_code: str, filename: str) -> str:
 
 
 def render_terminal(text: str, tone: str = "error") -> None:
-    """在深色终端面板中逐行展示诊断或标准输出，严格先做 HTML 转义。"""
-    # 先对用户源码与输出执行 HTML 实体转义，再包裹高亮标签，杜绝脚本或标签注入。
-    lines = []
-    for index, line in enumerate(text.split("\n")):
-        escaped = html_lib.escape(line)
-        color_class = ""
-        if tone == "success":
-            color_class = "terminal-success"
-        elif index == 0:
-            color_class = "terminal-error"
-        elif line.lstrip().startswith("-->"):
-            color_class = "terminal-location"
-        elif re.fullmatch(r"[\s|^~]+", line) and "^" in line:
-            color_class = "terminal-caret"
-        if color_class:
-            escaped = f'<span class="{color_class}">{escaped}</span>'
-        # 每行使用独立块级容器并保留前置空格，确保列号光标精确对齐且不折行错位。
-        lines.append(
-            '<div class="terminal-line" '
-            'style="display:block;white-space:pre;min-height:1.5em">'
-            f"{escaped}</div>"
-        )
-    body = "".join(lines)
+    """在深色终端面板中展示诊断或标准输出：单 <pre> 节点，严格先做 HTML 转义。"""
+    lines = text.split("\n")
+    if len(lines) > 1001:
+        lines = lines[:1001] + [f"[display truncated: {len(lines) - 1001} more lines]"]
+    body = "\n".join(html_lib.escape(line) for line in lines)
     title = "STDOUT · 虚拟机标准输出" if tone == "success" else "STDERR · 编译与运行诊断"
-    # 使用专用 HTML 容器渲染，防止 Markdown 折叠连续空白或吞掉换行。
     st.html(
         f'<div class="terminal"><div class="terminal-head">{title}</div>'
-        f'<div class="terminal-body">{body}</div></div>',
+        f'<div class="terminal-body"><pre class="terminal-line" '
+        f'style="white-space:pre;margin:0">{body}</pre></div></div>',
     )
 
 

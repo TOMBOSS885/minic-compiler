@@ -3,6 +3,7 @@
 from typing import List
 
 from src.common.errors import LexicalError, SourceLocation
+from src.common.limits import MAX_LITERAL_DIGITS
 from src.common.token import KEYWORDS, Token, TokenType
 
 # 仅把符号类 Token 放入映射；扫描时先匹配双字符，遵循最长匹配规则。
@@ -118,9 +119,9 @@ class Lexer:
                 continue
 
             # 识别整数常量
-            if ch.isdigit():
+            if "0" <= ch <= "9":
                 num_chars = []
-                while self.pos < self.length and self._peek().isdigit():
+                while self.pos < self.length and "0" <= self._peek() <= "9":
                     num_chars.append(self._advance())
 
                 # 数字后紧接标识符字符时，整体判为非法数字串，在词法阶段报告。
@@ -130,18 +131,20 @@ class Lexer:
                         self._peek().isalnum() or self._peek() == "_"
                     ):
                         malformed += self._advance()
+                    shown = malformed[:32] + ("..." if len(malformed) > 32 else "")
                     raise LexicalError(
-                        f"Invalid numeric literal '{malformed}'",
+                        f"Invalid numeric literal '{shown}'",
                         location=loc,
                     )
 
                 literal = "".join(num_chars)
-                try:
-                    num_val = int(literal)
-                except ValueError as error:
+                if len(literal) > MAX_LITERAL_DIGITS:
                     raise LexicalError(
-                        f"Invalid numeric literal '{literal}'", location=loc
-                    ) from error
+                        f"Integer literal too long ({len(literal)} digits, "
+                        f"limit {MAX_LITERAL_DIGITS})",
+                        location=loc,
+                    )
+                num_val = int(literal)
                 tokens.append(Token(TokenType.INT_CONST, num_val, loc))
                 continue
 

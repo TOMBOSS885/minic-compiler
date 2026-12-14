@@ -65,6 +65,7 @@ class PipelineResult:
     cfg_raw: ControlFlowGraph | None = None
     target_prog_raw: TargetProgram | None = None
     raw_vm_cycles: int | None = None
+    partial_stdout: str = ""
 
     @property
     def active_tac(self) -> TACProgram | None:

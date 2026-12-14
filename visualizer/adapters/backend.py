@@ -62,6 +62,9 @@ def extract_execution_view(outputs: PipelineResult) -> ExecutionView:
             view.raw_asm_text = raw_target.to_string()
             view.raw_asm_count = len(raw_target.instructions)
 
+    if outputs.vm_result is None and outputs.partial_stdout:
+        view.has_vm_result = True
+        view.vm_stdout = outputs.partial_stdout
     if outputs.vm_result is not None:
         metrics = extract_dashboard_metrics(outputs)
         view.has_vm_result = True

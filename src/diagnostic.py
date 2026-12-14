@@ -28,7 +28,12 @@ class DiagnosticReporter:
         """统一处理编译、执行及内部异常，供所有入口复用。"""
         if isinstance(error, CompilerError):
             return DiagnosticReporter.report(error, source_code, filename, use_color)
-        stage = "runtime" if isinstance(error, (RuntimeError, TimeoutError)) else "internal"
+        if isinstance(error, RecursionError):
+            stage = "recursion"
+        elif isinstance(error, (RuntimeError, TimeoutError)):
+            stage = "runtime"
+        else:
+            stage = "internal"
         if getattr(error, "location", None):
             return DiagnosticReporter.report(
                 CompilerError(str(error), getattr(error, "location"), stage),
@@ -63,6 +68,11 @@ class DiagnosticReporter:
         loc = err.location
         if 1 <= loc.line <= len(lines):
             line_content = lines[loc.line - 1]
+            # 截断超长行并剔除控制字符，避免诊断回显膨胀与终端注入。
+            line_content = "".join(c if c == "\t" or c.isprintable() else "�" for c in line_content)
+            if len(line_content) > 200:
+                start = max(0, min(loc.column - 41, len(line_content) - 200))
+                line_content = ("..." if start else "") + line_content[start : start + 200]
             pad = max(len(str(loc.line)), 2)
 
             # 以四个字符为制表宽度计算可视列，保证指针对齐

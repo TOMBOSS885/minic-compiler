@@ -12,4 +12,8 @@ if __name__ == "__main__":
     result = runner.run(suite)
     if not result.wasSuccessful():
         sys.exit(1)
-    print("\n[ALL TESTS PASSED SUCCESSFULLY!]")
+    skipped = len(getattr(result, "skipped", []))
+    if skipped:
+        print(f"\n[TESTS PASSED with {skipped} skipped]")
+    else:
+        print("\n[ALL TESTS PASSED SUCCESSFULLY!]")

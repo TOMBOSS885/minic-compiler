@@ -2,14 +2,11 @@
 
 from __future__ import annotations
 
-import copy
 from dataclasses import dataclass
 from typing import Any
 
-from src.codegen.code_generator import CodeGenerator
 from src.optimizer.reg_allocator import InterferenceGraph
 from src.pipeline.models import PipelineResult, Stage, StageStatus
-from src.vm.virtual_machine import VirtualMachine
 from visualizer.adapters.common import count_ast_nodes, extract_raw_cfg
 
 
@@ -118,20 +115,7 @@ def _compute_baseline_cycles(outputs: PipelineResult) -> int | None:
         if isinstance(report_cycles, int):
             return report_cycles
 
-    if (
-        outputs.optimize
-        and outputs.vm_result is not None
-        and outputs.vm_result.halted_normally
-        and outputs.tac_raw is not None
-    ):
-        try:
-            raw_copy = copy.deepcopy(outputs.tac_raw)
-            raw_target = CodeGenerator(None).generate(raw_copy, peephole=False)
-            raw_exec = VirtualMachine().run(raw_target)
-            if raw_exec.halted_normally:
-                return raw_exec.cycles
-        except (RuntimeError, TimeoutError, ValueError):
-            return None
+    # A1：基线步数只读流水线结果，不在适配层重跑 VM。
     return None
 
 
