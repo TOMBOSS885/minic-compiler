@@ -62,7 +62,7 @@ def _compute_kempe_simplify_stack(graph: InterferenceGraph) -> list[str]:
 
 
 def _build_allocation_table_rows(view: RegAllocView) -> list[dict[str, Any]]:
-    """构造虚拟变量冲突度数、邻居集合与物理寄存器着色映射表行。"""
+    """构造虚拟变量冲突度数、邻居集合与虚拟寄存器着色映射表行。"""
     if not view.nodes:
         return []
     adj_lookup: dict[str, list[str]] = {n: [] for n in view.nodes}
@@ -74,7 +74,7 @@ def _build_allocation_table_rows(view: RegAllocView) -> list[dict[str, Any]]:
     return [
         {
             "虚拟变量": node,
-            "物理寄存器": view.reg_map.get(node, "未分配"),
+            "虚拟寄存器": view.reg_map.get(node, "未分配"),
             "冲突度数": len(adj_lookup.get(node, [])),
             "同时活跃冲突邻居": format_set_display(adj_lookup.get(node, [])),
             "弹栈着色顺位": f"#{order_map.get(node, 0)}",
@@ -230,7 +230,7 @@ def _extract_pass_contributions(
             before_count=num_vars,
             after_count=num_regs,
             delta_text=f"{num_vars} 变量 → {num_regs} 寄存器",
-            detail="按活跃冲突边构建干扰图，分时复用物理寄存器 R0..Rk",
+            detail="按活跃冲突边构建干扰图，分时复用虚拟寄存器 R0..Rk",
         ),
     ]
     if outputs.target_prog is not None:

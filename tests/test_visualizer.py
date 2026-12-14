@@ -53,6 +53,15 @@ class TestVisualizer(unittest.TestCase):
     def markdown_bodies(self, app):
         return [element.value for element in app.markdown]
 
+    def test_editor_reruns(self):
+        app = self.open_app()
+        for source in ("", "int 中文=42;print(中文);", "print(3/0);", "print(42);"):
+            app.text_area[0].set_value(source).run()
+            self.assertFalse(app.exception)
+            self.assertEqual(bool(app.error), "/0" in source)
+            if "42" in source:
+                self.assertTrue(any("42" in v for v in self.terminal_panels(app)))
+
     def test_symbol_table_and_stdout_are_rendered(self):
         app = self.open_app()
         self.assertFalse(app.exception)
@@ -144,7 +153,7 @@ class TestVisualizer(unittest.TestCase):
             "CFG 基本块数",
             "TAC 指令精简率",
             "寄存器压缩比",
-            "VM 执行时钟周期",
+            "VM 执行步数",
         ):
             self.assertIn(kpi_label, joined_md)
         self.assertIn("较未优化省", joined_md)
@@ -183,7 +192,7 @@ class TestVisualizer(unittest.TestCase):
 
         all_columns = [set(df.value.columns) for df in app.dataframe]
         self.assertTrue(
-            any({"虚拟变量", "物理寄存器", "冲突度数"}.issubset(cols) for cols in all_columns)
+            any({"虚拟变量", "虚拟寄存器", "冲突度数"}.issubset(cols) for cols in all_columns)
         )
         self.assertTrue(any({"优化 Pass 阶段", "优化收益"}.issubset(cols) for cols in all_columns))
 
@@ -280,7 +289,7 @@ class TestVisualizer(unittest.TestCase):
                     name="干扰图构建与图着色分配",
                     before_count=15,
                     after_count=15,
-                    detail="2 个虚拟变量映射至 2 个物理寄存器",
+                    detail="2 个虚拟变量映射至 2 个虚拟寄存器",
                 ),
             ],
         )

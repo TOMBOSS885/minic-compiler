@@ -14,7 +14,7 @@ def execute_for_cli(compiler: MiniCCompiler) -> tuple[bool, Optional[str]]:
     """执行虚拟机，将运行时错误转换为简洁的命令行诊断。"""
     try:
         return True, compiler.execute()
-    except (RuntimeError, TimeoutError) as error:
+    except (RuntimeError, TimeoutError, ValueError) as error:
         print(
             DiagnosticReporter.report_exception(error, compiler.source_code, compiler.filename),
             file=sys.stderr,
@@ -23,6 +23,11 @@ def execute_for_cli(compiler: MiniCCompiler) -> tuple[bool, Optional[str]]:
 
 
 def main():
+    # Windows 管道和文件重定向也使用 UTF-8，保持与导出文件一致。
+    for stream in (sys.stdout, sys.stderr):
+        configure = getattr(stream, "reconfigure", None)
+        if configure and not stream.isatty():
+            configure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="MiniC Compiler & Pipeline Explorer")
     parser.add_argument("source_file", help="Path to MiniC source file (*.mc)")
     parser.add_argument(
@@ -51,7 +56,7 @@ def main():
         sys.exit(1)
 
     try:
-        with open(args.source_file, "r", encoding="utf-8") as f:
+        with open(args.source_file, "r", encoding="utf-8-sig") as f:
             source_code = f.read()
     except (OSError, UnicodeError) as error:
         print(f"error[input]: {error}", file=sys.stderr)
@@ -93,7 +98,8 @@ def main():
         print("\n" + "=" * 25 + " OPTIMIZED TAC & REG MAP " + "=" * 25)
         print(compiler.tac_opt.to_string())
         print("-" * 50)
-        print(compiler.opt_report.summary())
+        if not (args.run or args.all):
+            print(compiler.opt_report.summary())
         print(f"Register Allocation Map: {compiler.reg_map}")
 
     if args.all or args.emit_asm:
@@ -105,6 +111,8 @@ def main():
         execution_ok, out = execute_for_cli(compiler)
         if not execution_ok:
             sys.exit(1)
+        if args.optimize and (args.all or args.emit_tac) and compiler.opt_report:
+            print(compiler.opt_report.summary())
         assert compiler.vm_result is not None
         if out:
             print(out)
@@ -118,5 +126,8 @@ def main():
             execution_ok, _ = execute_for_cli(compiler)
             if not execution_ok:
                 sys.exit(1)
-        compiler.export_artifacts(args.export_dir, base_name)
+        try:
+            compiler.export_artifacts(args.export_dir, base_name)
+        except OSError as error:
+            sys.exit(f"error[export]: {error}")
         print(f"\n[OK] Artifacts successfully exported to: {args.export_dir}")

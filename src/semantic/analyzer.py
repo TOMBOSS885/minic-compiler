@@ -2,6 +2,7 @@
 
 from typing import List
 
+from src.common.arithmetic import eval_binary_op, eval_unary_op
 from src.common.ast_nodes import (
     AssignStmt,
     ASTVisitor,
@@ -21,11 +22,30 @@ from src.common.errors import SemanticError
 from src.common.symbol import Symbol, SymbolTable
 
 
+def constant(node: object) -> int | None:
+    """只推导纯常量及短路结果，变量保持未知。"""
+    if isinstance(node, (BoolLiteralExpr, IntLiteralExpr)):
+        return int(node.value)
+    if isinstance(node, UnaryExpr):
+        value = constant(node.operand)
+        return None if value is None else eval_unary_op(node.op, value)
+    if isinstance(node, BinaryExpr):
+        a, b = constant(node.left), constant(node.right)
+        if node.op == "&&" and 0 in (a, b):
+            return 0
+        if node.op == "||" and 1 in (a, b):
+            return 1
+        if a is not None and b is not None:
+            return eval_binary_op(node.op, a, b)
+    return None
+
+
 class SemanticAnalyzer(ASTVisitor):
     def __init__(self) -> None:
         self.symbol_table = SymbolTable()
         self.errors: List[SemanticError] = []
         self.initialized: set[str] = set()
+        self.reachable = True
 
     def analyze(self, ast: Program) -> SymbolTable:
         """重新初始化分析状态，检查整棵 AST，并报告首个语义错误。"""
@@ -33,10 +53,17 @@ class SemanticAnalyzer(ASTVisitor):
         self.symbol_table = SymbolTable()
         self.errors = []
         self.initialized = set()
+        self.reachable = True
         self.visit_program(ast)
+        self._snapshot()
         if self.errors:
             raise self.errors[0]
         return self.symbol_table
+
+    def _snapshot(self) -> None:
+        """离开作用域时把汇合后的事实写入展示用符号表。"""
+        for item in self.symbol_table.current_scope.symbols.values():
+            item.is_initialized = item.storage_name in self.initialized
 
     def visit_program(self, node: Program) -> None:
         for stmt in node.statements:
@@ -106,7 +133,6 @@ class SemanticAnalyzer(ASTVisitor):
             self.errors.append(err)
             return
 
-        symbol.is_initialized = True
         self.initialized.add(symbol.storage_name)
 
     def visit_block(self, node: BlockStmt) -> None:
@@ -116,6 +142,7 @@ class SemanticAnalyzer(ASTVisitor):
                 stmt.accept(self)
         finally:
             # 退出代码块时移除局部变量的初始化状态，避免作用域泄漏。
+            self._snapshot()
             local_names = {
                 symbol.storage_name for symbol in self.symbol_table.current_scope.symbols.values()
             }
@@ -131,19 +158,19 @@ class SemanticAnalyzer(ASTVisitor):
             )
             self.errors.append(err)
 
-        before_if = set(self.initialized)
-
-        node.then_branch.accept(self)
-        after_then = set(self.initialized)
-
-        self.initialized = before_if
-        if node.else_branch:
-            node.else_branch.accept(self)
-            after_else = set(self.initialized)
-            self.initialized = after_then & after_else
-        else:
-            # 没有 else 时分支可能不执行，因此仅保留进入 if 前已初始化的变量。
-            self.initialized = before_if & after_then
+        before = self.initialized.copy()
+        live = self.reachable
+        condition = constant(node.cond)
+        exits = []
+        for value, branch in ((1, node.then_branch), (0, node.else_branch)):
+            self.initialized = before.copy()
+            self.reachable = live and condition in (None, value)
+            if branch:
+                branch.accept(self)
+            if self.reachable:
+                exits.append(self.initialized)
+        self.reachable = bool(exits)
+        self.initialized = set.intersection(*exits) if exits else before
 
     def visit_while(self, node: WhileStmt) -> None:
         node.cond.accept(self)
@@ -155,7 +182,11 @@ class SemanticAnalyzer(ASTVisitor):
             self.errors.append(err)
 
         before_loop = set(self.initialized)
+        live = self.reachable
+        condition = constant(node.cond)
+        self.reachable = live and condition != 0
         node.body.accept(self)
+        self.reachable = live and condition != 1
         # 循环可能执行零次，仅在循环体赋值不能保证循环结束后已初始化。
         self.initialized = before_loop
 
@@ -164,7 +195,11 @@ class SemanticAnalyzer(ASTVisitor):
 
     def visit_binary(self, node: BinaryExpr) -> None:
         node.left.accept(self)
+        live = self.reachable
+        if node.op in ("&&", "||") and constant(node.left) == int(node.op == "||"):
+            self.reachable = False
         node.right.accept(self)
+        self.reachable = live
 
         left_type = node.left.inferred_type
         right_type = node.right.inferred_type
@@ -248,7 +283,7 @@ class SemanticAnalyzer(ASTVisitor):
             err = SemanticError(f"Use of undeclared variable '{node.name}'", location=node.location)
             self.errors.append(err)
             return
-        if symbol.storage_name not in self.initialized:
+        if self.reachable and symbol.storage_name not in self.initialized:
             err = SemanticError(
                 f"Variable '{node.name}' may be used before initialization",
                 location=node.location,

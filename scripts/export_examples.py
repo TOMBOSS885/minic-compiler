@@ -41,6 +41,9 @@ def main() -> int:
             print(f"{filename} 的运行输出与案例清单不一致，停止导出。", file=sys.stderr)
             return 1
         export_artifacts(result, arguments.output_dir / f"case{index}", path.stem)
+        (arguments.output_dir / f"case{index}" / filename).write_text(
+            result.source_code, encoding="utf-8", newline="\n"
+        )
         print(f"已导出 {filename}")
     return 0
 
