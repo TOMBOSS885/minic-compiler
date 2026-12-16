@@ -1,6 +1,7 @@
 """验证共享流水线的阶段边界、错误保留、可观测性指标与重复调用行为。"""
 
 import io
+import json
 import subprocess
 import sys
 import tempfile
@@ -8,12 +9,46 @@ import unittest
 from contextlib import redirect_stderr
 from pathlib import Path
 
+from src.pipeline.artifacts import export_artifacts
 from src.pipeline.compiler import MiniCCompiler
 from src.pipeline.models import Stage, StageStatus
 from src.pipeline.runner import PipelineRunner
 
 
 class TestPipeline(unittest.TestCase):
+    def test_compile_only_export_drops_previous_vm_result(self):
+        with tempfile.TemporaryDirectory() as directory:
+            runner = PipelineRunner()
+            path = Path(directory) / "demo.result.txt"
+            export_artifacts(runner.run("print(42);"), directory, "demo")
+            self.assertTrue(path.exists())
+            export_artifacts(runner.compile("print(23);"), directory, "demo")
+            self.assertFalse(path.exists())
+            self.assertTrue((Path(directory) / "demo.asm").exists())
+
+    def test_long_left_chain_keeps_associativity_and_condition_value(self):
+        expr = "1200" + "-1" * 550
+        source = f"int x; if ({expr} == 650) x = {expr}; print(x);"
+        for optimize in (False, True):
+            result = PipelineRunner().run(source, optimize=optimize)
+            self.assertIsNone(result.failure)
+            self.assertEqual(result.vm_result.stdout, "650")
+
+    def test_long_expression_can_be_executed_and_exported(self):
+        for n in (550, 1100):
+            result = PipelineRunner().run("print(" + "+".join(["1"] * n) + ");", optimize=True)
+            self.assertIsNone(result.failure)
+            self.assertEqual(result.vm_result.stdout, str(n))
+            with tempfile.TemporaryDirectory() as directory:
+                export_artifacts(result, directory, "source")
+                root = Path(directory)
+                tree = (root / "source.ast.json").read_bytes()
+                self.assertEqual(tree.count(b'"BinaryExpr"'), n - 1)
+                self.assertEqual((root / "source.ast.dot").read_bytes().count(b"IntLiteral"), n)
+                self.assertEqual((root / "source.ast.txt").read_bytes().count(b"IntLiteral"), n)
+                if n == 550:
+                    self.assertEqual(json.loads(tree)["node_type"], "Program")
+
     def test_successful_run_records_every_stage(self):
         result = PipelineRunner().run("int a = 1 + 2; print(a);", optimize=True)
         self.assertIsNone(result.failure)

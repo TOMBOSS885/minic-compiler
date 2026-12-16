@@ -72,7 +72,8 @@ def extract_execution_view(outputs: PipelineResult) -> ExecutionView:
         view.register_rows = [
             {
                 "寄存器 / 存储名": reg_k,
-                "十进制终值": reg_v,
+                # 整列使用十进制文本，避免 Arrow 整数溢出及浏览器精度损失。
+                "十进制终值": str(reg_v),
                 "十六进制": hex(reg_v),
             }
             for reg_k, reg_v in sorted(outputs.vm_result.registers.items())

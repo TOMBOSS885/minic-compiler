@@ -1,5 +1,6 @@
 """从真实命令行验证入口、退出码与导出文件，避免仅测试内部接口。"""
 
+import os
 import subprocess
 import sys
 import tempfile
@@ -11,12 +12,15 @@ ROOT = Path(__file__).resolve().parent.parent
 
 class TestCLI(unittest.TestCase):
     def run_cli(self, *arguments):
+        # 中文 Windows 控制台默认 GBK 输出；强制子进程使用 UTF-8，与下方解码方式一致
+        env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
         return subprocess.run(
             [sys.executable, str(ROOT / "minic_compiler.py"), *map(str, arguments)],
             cwd=ROOT,
             capture_output=True,
             text=True,
             encoding="utf-8",
+            env=env,
         )
 
     def test_unicode_path(self):
@@ -50,6 +54,20 @@ class TestCLI(unittest.TestCase):
                 self.assertTrue(artifact.is_file(), suffix)
             output = (Path(directory) / f"{source.stem}.result.txt").read_text(encoding="utf-8")
             self.assertIn("18\n1\n0", output)
+
+    def test_export_replaces_only_the_same_programs_optional_output(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "demo.mc"
+            other = root / "demo.extra.opt.tac"
+            other.write_text("keep", encoding="utf-8")
+            for number, options in ((42, ["-O"]), (23, [])):
+                source.write_text(f"print({number});", encoding="utf-8")
+                result = self.run_cli(source, *options, "--export-dir", root)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual((root / "demo.opt.tac").exists(), bool(options))
+                self.assertEqual((root / "demo.tac").read_text().strip(), f"print {number}")
+            self.assertEqual(other.read_text(), "keep")
 
     def test_runtime_failure_exits_without_python_traceback(self):
         result = self.run_cli(ROOT / "tests/error/err_14_runtime_div_zero.mc", "--run")

@@ -37,11 +37,12 @@ def show_interference_and_regalloc(
         "</div>"
         '<div class="equation-grid">'
         '<div class="equation-box">'
-        '<div class="equation-label">干扰边构造准则（同时活跃不可共享寄存器）</div>'
-        '<div class="equation-expr">∀ u, v ∈ LiveOut[S] (u ≠ v) ⇒ 连冲突边 (u, v)</div>'
+        '<div class="equation-label">哪些变量之间需要连边？</div>'
+        '<div class="equation-expr">同属一条指令的 IN 或同属 OUT 的不同变量互相冲突。'
+        "写入的变量也与 OUT 中的其他变量冲突。</div>"
         "</div>"
         '<div class="equation-box">'
-        '<div class="equation-label">Kempe 着色复用准则（不相邻节点共享同一颜色）</div>'
+        '<div class="equation-label">Kempe 着色复用准则（不相邻节点可以共享同一颜色）</div>'
         '<div class="equation-expr">(u, v) ∉ E ⇒ Color(u) 可等于 Color(v) = R_k</div>'
         "</div>"
         "</div>"

@@ -6,6 +6,7 @@ from src.common.tac import TACOp
 from src.ir.ir_generator import IRGenerator
 from src.lexer.lexer import Lexer
 from src.parser.parser import Parser
+from src.pipeline.runner import PipelineRunner
 from src.semantic.analyzer import SemanticAnalyzer
 
 
@@ -69,6 +70,48 @@ class TestIRGenerator(unittest.TestCase):
         self.assertIn("Label", tac_str)
         self.assertIn("Jmp", tac_str)
 
+    @staticmethod
+    def _tac_of(code: str) -> str:
+        ast = Parser(Lexer(code).tokenize(), code).parse()
+        SemanticAnalyzer().analyze(ast)
+        return IRGenerator().generate(ast).to_string()
+
+    def test_logical_and_short_circuits_with_cjmp(self):
+        tac = self._tac_of("bool a = true; bool b = false; bool c = a && b;")
+        # 短路求值不再生成 x = y && z，而是先赋左值，再按左值真假跳过右值
+        self.assertNotIn("&&", tac)
+        self.assertEqual(
+            tac.splitlines()[2:],
+            ["$t0 = a", "Cjmp ($t0, L0, L1)", "Label L0", "$t0 = b", "Label L1", "c = $t0"],
+        )
+
+    def test_logical_or_jumps_to_end_when_left_is_true(self):
+        tac = self._tac_of("bool a = true; bool b = false; bool c = a || b;")
+        self.assertNotIn("||", tac)
+        self.assertIn("Cjmp ($t0, L1, L0)", tac)
+
+    def test_short_circuit_skips_division_by_zero(self):
+        code = "int x = 0; bool f = (x != 0) && (10 / x > 1); print(f);"
+        for optimize in (False, True):
+            with self.subTest(optimize=optimize):
+                result = PipelineRunner().run(code, optimize=optimize)
+                self.assertIsNone(result.failure)
+                self.assertEqual(result.vm_result.stdout, "0")
+
+    def test_short_circuit_evaluated_rhs_keeps_location(self):
+        """右侧必须执行时，优化前后都将除零定位到原始除号。"""
+        for left in ("true &&", "false ||"):
+            line = f"bool a = {left} (10 / x > 1);"
+            for optimize in (False, True):
+                with self.subTest(left=left, optimize=optimize):
+                    result = PipelineRunner().run("int x = 0;\n" + line, optimize=optimize)
+                    self.assertIsNotNone(result.failure)
+                    error = result.failure.error
+                    self.assertIn("Division by zero", str(error))
+                    self.assertEqual(
+                        (error.location.line, error.location.column), (2, line.index("/") + 1)
+                    )
+
     def test_generator_reuse_starts_a_fresh_program(self):
         generator = IRGenerator()
         first = Parser(Lexer("int a = 1;").tokenize()).parse()
@@ -90,9 +133,17 @@ class TestIRGenerator(unittest.TestCase):
         tac_prog = IRGenerator().generate(ast)
 
         ops = [instr.op for instr in tac_prog.instructions]
-        self.assertGreaterEqual(ops.count(TACOp.CJMP), 2)
-        self.assertGreaterEqual(ops.count(TACOp.LABEL), 6)
-        self.assertGreaterEqual(ops.count(TACOp.JMP), 2)
+        self.assertEqual(ops.count(TACOp.CJMP), 2)
+        self.assertEqual(ops.count(TACOp.LABEL), 4)
+        self.assertNotIn(TACOp.JMP, ops)
+        self.assertTrue(all(instr.location is not None for instr in tac_prog.instructions))
+        targets = {
+            label
+            for instr in tac_prog.instructions
+            if instr.op == TACOp.CJMP
+            for label in (instr.label_true, instr.label_false)
+        }
+        self.assertEqual(targets, {i.arg1 for i in tac_prog.instructions if i.op == TACOp.LABEL})
         # 短路翻译不应直接生成求值两侧的 && / || 二元指令
         self.assertNotIn("&&", tac_prog.to_string())
         self.assertNotIn("||", tac_prog.to_string())

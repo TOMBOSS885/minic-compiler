@@ -3,6 +3,8 @@
 from dataclasses import asdict, dataclass, field
 from typing import Any, Dict, List, Optional, Set, Tuple
 
+from src.optimizer.cfg import ControlFlowGraph
+
 
 def format_def_ids(def_ids: Set[int]) -> List[str]:
     """将定义点整数编号集合格式化为按编号升序排列的 d1、d2 标签列表。"""
@@ -60,6 +62,56 @@ class DataflowIteration:
         return asdict(self)
 
 
+@dataclass(frozen=True)
+class StatementTrace:
+    """只记录指令的静态信息，按需推演指定轮次，不为每轮复制全部语句集合。"""
+
+    text: str
+    defined: Optional[str]
+    uses: Tuple[str, ...]
+    def_label: Optional[str]
+    may_trap: bool
+
+
+@dataclass(frozen=True)
+class BlockTrace:
+    """分析当时的基本块，后续分支折叠、消除和重编号均不影响这份快照。"""
+
+    block_id: int
+    predecessors: Tuple[int, ...]
+    successors: Tuple[int, ...]
+    statements: Tuple[StatementTrace, ...]
+
+
+def capture_blocks(
+    cfg: ControlFlowGraph, def_ids: Optional[Dict[Tuple[int, int], int]] = None
+) -> List[BlockTrace]:
+    """保留当前阶段的实际边和指令，定义编号直接沿用前向分析器的映射。"""
+    blocks = []
+    for bb in cfg.blocks:
+        statements = []
+        for index, instr in enumerate(bb.instructions):
+            did = def_ids.get((bb.block_id, index)) if def_ids is not None else None
+            statements.append(
+                StatementTrace(
+                    str(instr),
+                    instr.get_def(),
+                    tuple(sorted(instr.get_uses())),
+                    f"d{did}" if did is not None else None,
+                    instr.may_trap(),
+                )
+            )
+        blocks.append(
+            BlockTrace(
+                bb.block_id,
+                tuple(sorted(bb.predecessors)),
+                tuple(sorted(bb.successors)),
+                tuple(statements),
+            )
+        )
+    return blocks
+
+
 @dataclass
 class ReachingDefTrace:
     """前向到达定义分析完整追踪：定义表、gen/kill、RPO 顺序与不动点迭代轨迹。"""
@@ -69,6 +121,7 @@ class ReachingDefTrace:
     rpo_order: List[int] = field(default_factory=list)
     iterations: List[DataflowIteration] = field(default_factory=list)
     converged_iterations: int = 0
+    blocks: List[BlockTrace] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -96,6 +149,20 @@ class LivenessTrace:
     converged_iterations: int = 0
     eliminated_instructions: List[str] = field(default_factory=list)
     dce_rounds: int = 0
+    blocks: List[BlockTrace] = field(default_factory=list)
+    # 每项对应一次有删除的扫描，块号属于当次扫描的 CFG。
+    elimination_batches: List[List[str]] = field(default_factory=list)
+    batch_sources: List[str] = field(default_factory=list)
+
+    def record_batch(self, removed: List[str], scans: int, joint_round: int = 0) -> None:
+        """只累计实际删除批次，单次活跃分析扫描轮数仍属于当时的图。"""
+        if not removed:
+            return
+        phase = f"联合迭代第 {joint_round} 轮" if joint_round else "初次消除阶段"
+        self.batch_sources.append(f"{phase}，活跃分析扫描 {scans} 轮")
+        self.elimination_batches.append(list(removed))
+        self.eliminated_instructions.extend(removed)
+        self.dce_rounds = len(self.elimination_batches)
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)

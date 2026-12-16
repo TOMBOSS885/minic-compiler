@@ -44,3 +44,8 @@ def export_artifacts(result: PipelineResult, output_dir: str | Path, base_name: 
         (directory / f"{base_name}.{suffix}").write_text(
             content + "\n", encoding="utf-8", newline="\n"
         )
+    # 同名程序切换优化或执行模式后，只移除上次生成的可选产物。
+    if result.tac_raw is not None and result.tac_opt is None:
+        (directory / f"{base_name}.opt.tac").unlink(missing_ok=True)
+    if result.target_prog is not None and result.vm_result is None:
+        (directory / f"{base_name}.result.txt").unlink(missing_ok=True)

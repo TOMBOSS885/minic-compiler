@@ -1,4 +1,7 @@
-"""中间代码生成器：独立遍历 AST，生成表达式临时量、赋值、Label、Cjmp、Jmp 和 print 指令。"""
+"""中间代码生成器：独立遍历 AST，生成表达式临时量、赋值、Label、Cjmp、Jmp 和 print 指令。
+
+逻辑运算 && 与 || 按短路求值翻译为条件跳转，其余二元运算翻译为 x = y op z。
+"""
 
 from typing import List
 
@@ -18,7 +21,7 @@ from src.common.ast_nodes import (
     VarExpr,
     WhileStmt,
 )
-from src.common.tac import TACInstruction, TACOp, TACProgram
+from src.common.tac import Operand, TACInstruction, TACOp, TACProgram
 
 
 class IRGenerator(ASTVisitor):
@@ -141,85 +144,59 @@ class IRGenerator(ASTVisitor):
         self.emit(TACInstruction(location=node.location, op=TACOp.PRINT, arg1=expr_res))
 
     def visit_binary(self, node: BinaryExpr) -> str:
-        if node.op == "&&":
-            return self._emit_short_circuit_and(node)
-        if node.op == "||":
-            return self._emit_short_circuit_or(node)
-
-        left_res = node.left.accept(self)
-        right_res = node.right.accept(self)
-        temp = self.new_temp()
-        self.emit(
-            TACInstruction(
-                location=node.location,
-                op=TACOp.BINARY,
-                result=temp,
-                arg1=left_res,
-                arg2=right_res,
-                operator=node.op,
+        if node.op in ("&&", "||"):
+            return self._emit_short_circuit(node)
+        chain = node.left_chain()
+        left_res: Operand = chain[0].left.accept(self)
+        for part in chain:
+            right_res = part.right.accept(self)
+            temp = self.new_temp()
+            self.emit(
+                TACInstruction(
+                    location=part.location,
+                    op=TACOp.BINARY,
+                    result=temp,
+                    arg1=left_res,
+                    arg2=right_res,
+                    operator=part.op,
+                )
             )
-        )
+            left_res = temp
         return temp
 
-    def _emit_short_circuit_and(self, node: BinaryExpr) -> str:
-        """按 C 语义短路翻译 &&：左操作数为假时直接置 0，跳过右操作数求值。"""
-        left_res = node.left.accept(self)
-        result_temp = self.new_temp()
-        label_rhs = self.new_label()
-        label_false = self.new_label()
-        label_end = self.new_label()
+    def _emit_short_circuit(self, node: BinaryExpr) -> str:
+        """按 C 语义短路翻译 && 与 ||：左操作数已能决定结果时不再计算右操作数。
 
+        a && b 翻译为：
+            t = a
+            Cjmp (t, L_rhs, L_end)    // a 为假时结果已确定为假
+            Label L_rhs
+            t = b
+            Label L_end
+        a || b 仅交换 Cjmp 的两个目标：a 为真时直接跳到 L_end。
+        这样 (x != 0) && (10 / x > 1) 在 x 为 0 时不会执行除法。
+        """
+        result = self.new_temp()
+        self._emit_assignment(result, node.left)
+        label_rhs = self.new_label()
+        label_end = self.new_label()
+        if node.op == "&&":
+            true_target, false_target = label_rhs, label_end
+        else:
+            true_target, false_target = label_end, label_rhs
         self.emit(
             TACInstruction(
                 location=node.location,
                 op=TACOp.CJMP,
-                result=left_res,
-                label_true=label_rhs,
-                label_false=label_false,
+                result=result,
+                label_true=true_target,
+                label_false=false_target,
             )
         )
         self.emit(TACInstruction(location=node.location, op=TACOp.LABEL, arg1=label_rhs))
-        self._emit_assignment(result_temp, node.right)
-        self.emit(TACInstruction(location=node.location, op=TACOp.JMP, arg1=label_end))
-
-        self.emit(TACInstruction(location=node.location, op=TACOp.LABEL, arg1=label_false))
-        self.emit(
-            TACInstruction(
-                location=node.location, op=TACOp.ASSIGN_CONST, result=result_temp, arg1=0
-            )
-        )
+        self._emit_assignment(result, node.right)
         self.emit(TACInstruction(location=node.location, op=TACOp.LABEL, arg1=label_end))
-        return result_temp
-
-    def _emit_short_circuit_or(self, node: BinaryExpr) -> str:
-        """按 C 语义短路翻译 ||：左操作数为真时直接置 1，跳过右操作数求值。"""
-        left_res = node.left.accept(self)
-        result_temp = self.new_temp()
-        label_true = self.new_label()
-        label_rhs = self.new_label()
-        label_end = self.new_label()
-
-        self.emit(
-            TACInstruction(
-                location=node.location,
-                op=TACOp.CJMP,
-                result=left_res,
-                label_true=label_true,
-                label_false=label_rhs,
-            )
-        )
-        self.emit(TACInstruction(location=node.location, op=TACOp.LABEL, arg1=label_true))
-        self.emit(
-            TACInstruction(
-                location=node.location, op=TACOp.ASSIGN_CONST, result=result_temp, arg1=1
-            )
-        )
-        self.emit(TACInstruction(location=node.location, op=TACOp.JMP, arg1=label_end))
-
-        self.emit(TACInstruction(location=node.location, op=TACOp.LABEL, arg1=label_rhs))
-        self._emit_assignment(result_temp, node.right)
-        self.emit(TACInstruction(location=node.location, op=TACOp.LABEL, arg1=label_end))
-        return result_temp
+        return result
 
     def visit_unary(self, node: UnaryExpr) -> str:
         operand_res = node.operand.accept(self)

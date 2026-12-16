@@ -106,8 +106,14 @@ def show_execution(outputs: PipelineResult, source_code: str, filename: str, cat
             st.metric("虚拟机执行步数", exec_view.vm_cycles, delta=delta_str)
             if exec_view.register_rows:
                 st.dataframe(exec_view.register_rows, width="stretch", hide_index=True)
-            with st.expander("查看原始寄存器 JSON 快照"):
-                st.json(exec_view.vm_registers)
+            with st.expander("查看寄存器 JSON 快照"):
+                # 浏览器对超出安全整数范围的 JSON 数字会进行舍入。
+                st.json(
+                    {
+                        name: value if abs(value) < 2**53 else str(value)
+                        for name, value in exec_view.vm_registers.items()
+                    }
+                )
     else:
         show_blocked(Stage.VM, outputs.failure, source_code, filename)
 

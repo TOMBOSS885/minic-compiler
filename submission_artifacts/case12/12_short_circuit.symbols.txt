@@ -1,0 +1,8 @@
+Scope    | Name         | Type     | Init   | Location  
+-------------------------------------------------------
+Scope 0  | x            | int      | True   | 2:1       
+Scope 0  | y            | int      | True   | 3:1       
+Scope 0  | safe_and     | bool     | True   | 6:1       
+Scope 0  | safe_or      | bool     | True   | 8:1       
+Scope 0  | i            | int      | True   | 13:1      
+Scope 0  | count        | int      | True   | 14:1      

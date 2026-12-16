@@ -53,6 +53,8 @@ class OptimizationReport:
     opt_asm_count: Optional[int] = None
     raw_cycles: Optional[int] = None
     opt_cycles: Optional[int] = None
+    joint_rounds: int = 0
+    joint_converged: Optional[bool] = None
 
     @property
     def tac_reduction_pct(self) -> float:
@@ -109,11 +111,19 @@ class OptimizationReport:
             lines.append(
                 f"  - VM Cycles: {self.raw_cycles} -> {self.opt_cycles} ({cyc_red:.1f}% reduction)"
             )
+        if self.joint_converged is not None:
+            status = (
+                "fixed point" if self.joint_converged else "limit reached, convergence unverified"
+            )
+            lines.append(f"  - Joint optimization: {self.joint_rounds} rounds ({status})")
         return "\n".join(lines)
 
 
 class Optimizer:
     """无副作用多阶段优化器：保留上游原始 TAC，逐步执行局部与全局数据流优化。"""
+
+    # 联合迭代的安全上限；每轮只会删除或常量化指令，正常程序几轮内即收敛。
+    _MAX_EXTRA_ROUNDS = 64
 
     def optimize(
         self, tac_prog: TACProgram
@@ -157,39 +167,68 @@ class Optimizer:
         live_analyzer = LiveVariableAnalyzer(cfg2)
         tac_dce = live_analyzer.eliminate_dead_code()
         liveness_trace = live_analyzer.last_trace
-        all_eliminated: List[str] = list(live_analyzer.last_eliminated)
-        dce_rounds = 1
+        assert liveness_trace is not None
 
-        while True:
+        while live_analyzer.last_eliminated:
             next_analyzer = LiveVariableAnalyzer(ControlFlowGraph.build(tac_dce))
             next_tac_dce = next_analyzer.eliminate_dead_code()
-            if len(next_tac_dce.instructions) >= len(tac_dce.instructions):
-                break
-            dce_rounds += 1
-            all_eliminated.extend(next_analyzer.last_eliminated)
+            assert next_analyzer.last_trace is not None
+            liveness_trace.record_batch(
+                next_analyzer.last_eliminated, next_analyzer.last_trace.converged_iterations
+            )
             tac_dce = next_tac_dce
-
-        if liveness_trace is not None:
-            liveness_trace.eliminated_instructions = all_eliminated
-            liveness_trace.dce_rounds = dce_rounds
+            live_analyzer = next_analyzer
 
         pass_stats.append(
             PassStat(
                 name="活跃变量分析与死代码消除",
                 before_count=len(tac_prop.instructions),
                 after_count=len(tac_dce.instructions),
-                detail=f"执行 {dce_rounds} 轮后序活跃分析，安全剔除 {len(all_eliminated)} 条无用赋值",
+                detail=(
+                    f"首次活跃分析经过 {liveness_trace.converged_iterations} 轮扫描收敛，"
+                    f"本阶段分 {liveness_trace.dce_rounds} 批删除 "
+                    f"{len(liveness_trace.eliminated_instructions)} 条无用赋值"
+                ),
             )
         )
 
         # 第四阶段：清理死代码消除后暴露出的局部冗余跳转或恒等运算
         tac_final = PeepholeOptimizer.optimize_tac(tac_dce)
+        # 常量分支折叠后删除不可达代码会暴露新的常量与死赋值，
+        # 因此重复“常量传播 → 死代码消除 → 窥孔清理”，直到指令序列不再变化。
+        joint_rounds = 0
+        joint_converged = False
+        initial_removed = len(liveness_trace.eliminated_instructions)
+        for joint_rounds in range(1, self._MAX_EXTRA_ROUNDS + 1):
+            prop_tac = ReachingDefinitionsAnalyzer(
+                ControlFlowGraph.build(tac_final)
+            ).optimize_constant_propagation()
+            round_analyzer = LiveVariableAnalyzer(ControlFlowGraph.build(prop_tac))
+            next_tac = PeepholeOptimizer.optimize_tac(round_analyzer.eliminate_dead_code())
+            assert round_analyzer.last_trace is not None
+            liveness_trace.record_batch(
+                round_analyzer.last_eliminated,
+                round_analyzer.last_trace.converged_iterations,
+                joint_rounds,
+            )
+            if next_tac.instructions == tac_final.instructions:
+                joint_converged = True
+                break
+            tac_final = next_tac
+        joint_removed = len(liveness_trace.eliminated_instructions) - initial_removed
+        stop_reason = (
+            "指令序列不再变化，已达不动点" if joint_converged else "达到轮数上限，尚未确认收敛"
+        )
+
         pass_stats.append(
             PassStat(
-                name="二次局部窥孔清理",
+                name="不可达块清理与联合优化",
                 before_count=len(tac_dce.instructions),
                 after_count=len(tac_final.instructions),
-                detail="清理死代码消除后残余的紧邻跳转与代数冗余",
+                detail=(
+                    f"按入口可达性清理基本块，联合迭代 {joint_rounds} 轮，"
+                    f"另删除 {joint_removed} 条无用赋值。{stop_reason}"
+                ),
             )
         )
 
@@ -226,5 +265,7 @@ class Optimizer:
             liveness_trace=liveness_trace,
             reg_alloc_trace=reg_alloc_trace,
             pass_stats=pass_stats,
+            joint_rounds=joint_rounds,
+            joint_converged=joint_converged,
         )
         return tac_final, reg_map, report

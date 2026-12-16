@@ -40,6 +40,9 @@ def show_ast(outputs: PipelineResult, source_code: str, filename: str, category:
         f"<strong>抽象语法树 (AST)</strong> · 总节点 <strong>{ast_view.node_count}</strong> 个",
         f"顶层语句 {ast_view.top_stmt_count} 条 · 最大深度 {ast_view.tree_depth} 层",
     )
+    if not ast_view.dot_source:
+        st.info("语法树过深，仅显示统计。可在其他标签页查看编译结果和执行输出。")
+        return
     tab_graph, tab_text, tab_json, tab_dot = st.tabs(
         ["Graphviz 图形树", "结构化文本树", "JSON 语法树", "DOT 源码"]
     )

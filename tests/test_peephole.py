@@ -64,6 +64,31 @@ class TestPeepholeOptimizer(unittest.TestCase):
         opt_tac, _, _ = Optimizer().optimize(tac)
         self.assertIn("y = 6", opt_tac.to_string())
 
+    def test_unreferenced_labels_and_unreachable_code_are_removed(self):
+        # Jmp 之后到下一标号前的指令不可达；没有跳转引用的标号可以删除
+        tac = TACProgram(
+            [
+                TACInstruction(TACOp.JMP, arg1="L1"),
+                TACInstruction(TACOp.LABEL, arg1="L0"),
+                TACInstruction(TACOp.ASSIGN_CONST, result="x", arg1=1),
+                TACInstruction(TACOp.LABEL, arg1="L1"),
+                TACInstruction(TACOp.PRINT, arg1=2),
+            ]
+        )
+        self.assertEqual(PeepholeOptimizer.optimize_tac(tac).to_string(), "print 2")
+
+    def test_loop_labels_referenced_by_jumps_are_kept(self):
+        tac = TACProgram(
+            [
+                TACInstruction(TACOp.LABEL, arg1="L0"),
+                TACInstruction(TACOp.CJMP, result="c", label_true="L1", label_false="L2"),
+                TACInstruction(TACOp.LABEL, arg1="L1"),
+                TACInstruction(TACOp.JMP, arg1="L0"),
+                TACInstruction(TACOp.LABEL, arg1="L2"),
+            ]
+        )
+        self.assertEqual(PeepholeOptimizer.optimize_tac(tac).to_string(), tac.to_string())
+
     def test_asm_self_move_elimination(self):
         asm = TargetProgram(
             [

@@ -12,6 +12,7 @@ from src.optimizer.trace import (
     DataflowIteration,
     DefinitionInfo,
     ReachingDefTrace,
+    capture_blocks,
     format_def_ids,
 )
 
@@ -171,6 +172,7 @@ class ReachingDefinitionsAnalyzer:
             self.definitions[did].to_info() for did in sorted(self.definitions.keys())
         ]
         self.last_trace = ReachingDefTrace(
+            blocks=capture_blocks(self.cfg, self.instr_to_def_id),
             definitions=definitions_info,
             block_gen_kill=block_gen_kill,
             rpo_order=rpo_order,
@@ -279,6 +281,18 @@ class ReachingDefinitionsAnalyzer:
                 arg1=operand,
                 operator=instr.operator,
             )
+
+        if instr.op == TACOp.CJMP:
+            cond: Optional[Operand] = instr.result
+            if isinstance(cond, str):
+                cval = self._find_single_constant_def(cond, reaching_defs, effective_consts)
+                if cval is not None:
+                    cond = cval
+            if isinstance(cond, int):
+                # 条件已是确定常量时分支方向唯一，折叠为无条件跳转，另一分支交由窥孔清理
+                target = instr.label_true if cond != 0 else instr.label_false
+                return TACInstruction(TACOp.JMP, arg1=target)
+            return instr.clone()
 
         return instr.clone()
 

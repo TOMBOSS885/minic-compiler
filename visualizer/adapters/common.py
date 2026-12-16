@@ -29,24 +29,18 @@ def format_set_display(items: list[str] | set[str], is_def_id: bool = False) -> 
 
 
 def count_ast_nodes(root: ASTNode | None) -> tuple[int, int]:
-    """递归统计抽象语法树的总节点数与最大树深。"""
+    """用显式栈统计节点数与深度，避免深树导致诊断界面也无法加载。"""
     if root is None:
         return 0, 0
 
-    def walk(node: ASTNode) -> tuple[int, int]:
-        children = ASTPrinter._get_children(node)
-        if not children:
-            return 1, 1
-        total = 1
-        max_child_depth = 0
-        for child in children:
-            child_count, child_depth = walk(child)
-            total += child_count
-            if child_depth > max_child_depth:
-                max_child_depth = child_depth
-        return total, 1 + max_child_depth
-
-    return walk(root)
+    total = max_depth = 0
+    pending = [(root, 1)]
+    while pending:
+        node, depth = pending.pop()
+        total += 1
+        max_depth = max(max_depth, depth)
+        pending.extend((child, depth + 1) for child in ASTPrinter._get_children(node))
+    return total, max_depth
 
 
 def extract_raw_cfg(outputs: PipelineResult) -> ControlFlowGraph | None:
