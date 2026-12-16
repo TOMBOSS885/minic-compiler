@@ -53,13 +53,6 @@ def main() -> None:
         rel_path = Path(selected_case["path"]).relative_to(PROJECT_ROOT)
         st.caption(f"文件：`{rel_path}`")
         st.caption(f"说明：{selected_case['description']}")
-        st.markdown("---")
-        st.caption(
-            "**答辩演示建议**\n"
-            "- `05_optimization_benchmark`：常量折叠、链式死代码消除与 Kempe 图着色\n"
-            "- `03_while_loop_sum`：循环回边触发多轮不动点收敛\n"
-            "- 切换「错误案例」或改写源码：演示行列级精准诊断"
-        )
 
     # 预留顶部容器，待读取编辑器实时源码并运行流水线后再回填顶部状态条与指标卡
     top_dashboard = st.container()
